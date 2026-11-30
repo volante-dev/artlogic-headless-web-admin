@@ -5,7 +5,7 @@ import {PageMetadataFields} from "./PageMetadataFields";
 import {GaleristPageSettings} from "./GaleristPageSettings";
 import {suggestGaleristSlug} from "../../lib/presentation/galerist-slug.generated";
 import {useEffect,useState} from "react";
-import {useRouter} from "next/navigation";
+import {useRouter,useSearchParams} from "next/navigation";
 import {Alert,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,Divider,FormControlLabel,MenuItem,Skeleton,Stack,TextField,Typography} from "@mui/material";
 import {pageLabels,reasonLabels,type DraftPage,type PageKey,type Section,type Validation} from "./types";
 import {editorManifest,type Manifest} from "./manifest";
@@ -28,8 +28,8 @@ export function PageEditor({pageKey}:{pageKey:PageKey}){
  return initial?.page.pageKey===pageKey&&state.capabilities?<>{teamError&&<Alert severity="warning">Équipe : {teamError} Les autres sections restent disponibles.</Alert>}<PageForm key={pageKey} initial={initial} teamEditing={teamEditing} initialPlacement={teamPlacement} initialTag={loadedTag} manifest={editorManifest(state.capabilities)}/></>:<Skeleton height={180} aria-label="Chargement de la page"/>;
 }
 function PageForm({initial,manifest,teamEditing,initialPlacement,initialTag}:{initial:DraftPage;manifest:Manifest;teamEditing:boolean;initialPlacement:TeamPlacement|null;initialTag:string}){
- const state=usePresentationDraft(),router=useRouter(),undo=usePageUndo({...initial.page,teamPlacement:initialPlacement},state.publishedEpoch),page=undo.page;
- const [selectedId,setSelectedId]=useState(page.sections[0]?.id??""),[locale,setLocale]=useState(state.defaultLocale),[saved,setSaved]=useState(()=>JSON.stringify({...initial.page,teamPlacement:initialPlacement})),[diagnostics,setDiagnostics]=useState(initial.diagnostics),[deleting,setDeleting]=useState(false),[comparison,setComparison]=useState<DraftPage|null>(null),[artworkId,setArtworkId]=useState("");
+ const state=usePresentationDraft(),router=useRouter(),search=useSearchParams(),undo=usePageUndo({...initial.page,teamPlacement:initialPlacement},state.publishedEpoch),page=undo.page;
+ const [selectedId,setSelectedId]=useState(()=>page.sections.find(s=>s.id===search.get("section"))?.id??page.sections[0]?.id??""),[locale,setLocale]=useState(()=>state.locales.find(l=>l.code===search.get("locale"))?.code??state.defaultLocale),[saved,setSaved]=useState(()=>JSON.stringify({...initial.page,teamPlacement:initialPlacement})),[diagnostics,setDiagnostics]=useState(initial.diagnostics),[deleting,setDeleting]=useState(false),[comparison,setComparison]=useState<DraftPage|null>(null),[artworkId,setArtworkId]=useState("");
  const [formTag,setFormTag]=useState(initialTag),[comparisonTag,setComparisonTag]=useState("");
  const writeTag=comparisonTag&&!state.uncertain&&!state.comparison?comparisonTag:formTag;
  const selectedTeam=Boolean(page.teamPlacement&&selectedId===page.teamPlacement.id),composedIds=composedSectionIds(page);
@@ -45,7 +45,7 @@ function PageForm({initial,manifest,teamEditing,initialPlacement,initialTag}:{in
   const snapshot={...(result.data.page??contributed),teamPlacement:result.data.placement===undefined?teamPlacement:result.data.placement};undo.update(snapshot);setSaved(JSON.stringify(snapshot));setFormTag(result.etag);setComparisonTag("");setDiagnostics(result.data.diagnostics?.filter(d=>d.field.startsWith("pages."+page.pageKey+"."))??[]);await state.reload();state.setStatus("Page enregistrée. La publication et le journal d’annulation restent inchangés.");
  }catch{}}
 
- async function publish(){await state.publish(async()=>{const check=await state.mutate<Validation>("/validation",{});state.setValidation(check.data);setDiagnostics(check.data.diagnostics);if(!check.data.publishable)return {message:"La publication est bloquée. Corrigez les points signalés avant de réessayer.",severity:"warning"};await state.mutate("/publications",{});await state.reload();state.confirmPublication();return {message:"Publication confirmée. Le thème, les pages et les descriptions sont en ligne ; le journal d’annulation est terminé."};});}
+ async function publish(){await state.publish(async()=>{const check=await state.mutate<Validation>("/validation",{});state.setValidation(check.data);if(!check.data.publishable)return {message:"La publication est bloquée. Corrigez les points signalés avant de réessayer.",severity:"warning"};await state.mutate("/publications",{});await state.reload();state.confirmPublication();return {message:"Publication confirmée. Le thème, les pages et les descriptions sont en ligne ; le journal d’annulation est terminé."};});}
  function selectPage(key:PageKey){if(key===page.pageKey)return;if((dirty||undo.canUndo)&&!window.confirm(exitMessage))return;router.push("/presentation/pages/"+key);}
  function add(section:Section){undo.update({...page,sections:[...page.sections,section]},true);setSelectedId(section.id);}
  function duplicate(){if(!selected||!definition)return;const copy=duplicateSection(selected,definition,state.locales.map(l=>l.code));undo.update({...page,sections:[...page.sections.slice(0,index+1),copy,...page.sections.slice(index+1)]},true);setSelectedId(copy.id);}

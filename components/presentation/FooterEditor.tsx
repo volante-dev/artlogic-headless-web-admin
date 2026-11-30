@@ -1,5 +1,6 @@
 "use client";
 import {FooterRichTextEditor} from "./FooterRichTextEditor";
+import {useSearchParams} from "next/navigation";
 import {useState} from "react";
 import {Alert,Box,Button,Checkbox,FormControlLabel,MenuItem,Stack,TextField,Typography} from "@mui/material";
 import {usePresentationDraft} from "./usePresentationDraft";
@@ -12,7 +13,7 @@ import {FooterRowActions,moveFooterItem} from "./FooterFields";
 import {reasonLabels,type FooterConfiguration,type Validation} from "./types";
 const empty=():FooterConfiguration=>({schemaVersion:1,services:[],groups:[],socialLinks:[],showDescription:true,showLanguageSelector:false});
 export function FooterEditor(){
- const state=usePresentationDraft(),[value,setValue]=useState<FooterConfiguration>(()=>structuredClone(state.draft?.footer??empty())),[saved,setSaved]=useState(()=>JSON.stringify(state.draft?.footer??empty())),[locale,setLocale]=useState(state.defaultLocale),[diagnostics,setDiagnostics]=useState<Validation["diagnostics"]>([]);
+ const search=useSearchParams(),state=usePresentationDraft(),[value,setValue]=useState<FooterConfiguration>(()=>structuredClone(state.draft?.footer??empty())),[saved,setSaved]=useState(()=>JSON.stringify(state.draft?.footer??empty())),[locale,setLocale]=useState(()=>state.locales.find(l=>l.code===search.get("locale"))?.code??state.defaultLocale),[diagnostics,setDiagnostics]=useState<Validation["diagnostics"]>([]);
  const dirty=JSON.stringify(value)!==saved;useUnsavedChanges(dirty);
  if(!state.capabilities?.footer)return <Alert severity="info">La configuration du footer n’est pas activée pour ce site.</Alert>;
  async function save(){try{const result=await state.mutate<{diagnostics:Validation["diagnostics"]}>("/footer",value,"PUT");setDiagnostics(result.data.diagnostics.filter(d=>d.field.startsWith("footer")));setSaved(JSON.stringify(value));await state.reload();state.setStatus("Footer enregistré. Prévisualisez-le, puis publiez la présentation pour le mettre en ligne.");}catch{}}

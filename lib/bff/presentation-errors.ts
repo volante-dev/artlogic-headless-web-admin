@@ -14,10 +14,14 @@ const galeristField=/^pages\.galerist\.(?:sections|settings\.(?:name|slug)\.[a-z
 const inputField=/^(?:page|theme|asset|sections(?:\.[0-9]{1,2}\.(?:type|hidden|props\.[a-zA-Z.]+))?)$/;
 const artworkFocusField=/^artworks\.[0-9a-fA-F-]{36}\.heroFocus$/;
 const artworkField=/^artworks\.[0-9a-fA-F-]{36}\.(?:description|title)\.[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/;
+const nestedPageField=new RegExp("^pages\\.(?:"+page+")\\."+id+"(?:\\.(?:[a-zA-Z][a-zA-Z0-9]*|"+id+"|[0-9]{1,2})){2,8}$");
+const metadataField=new RegExp("^pages\\.(?:"+page+")\\.metaDescription\\.[a-z]{2,3}(?:-[a-z0-9]{2,8})*$");
+const languageField=/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*\.(?:galerist\.(?:name|slug)|page\.metaDescription|footer\.(?:address|credit)|(?:section|service|group|link|social):[0-9a-f-]{36}(?::[0-9a-f-]{36})*:[a-zA-Z][a-zA-Z0-9]*)$/;
 export function presentationError(operation:PresentationOperation,status:number,body:unknown,retry:string|null):{status:number;code:string;requestId?:string;retryAfter?:string;details?:ErrorDetail[]}{
  const generic={status:503,code:"dependency_unavailable"};
  if(!body||typeof body!=="object"||!("error" in body)||!body.error||typeof body.error!=="object")return generic;
  const error=body.error as Record<string,unknown>,allowed=[...(common[status]??[])];
+ if(status===422&&["publish","restore","validation"].includes(operation))allowed.push("validation_failed");
  if(operation.startsWith("team")){if(status===409)allowed.push("team_unavailable");if(status===422)allowed.push("team_validation_error");if(status===503)allowed.push("service_unavailable");}
  if(operation.startsWith("assetUpload"))allowed.push(...({400:["invalid_asset"],409:["asset_state_conflict","upload_incomplete","finalization_timeout","finalization_attempts_exhausted","direct_upload_required"],410:["upload_expired"]}[status]??[]));
  if(operation.startsWith("artwork")){if(status===409)allowed.push("artwork_media_changed");if(status===400)allowed.push("invalid_request");if(status===412)allowed.push("precondition_failed");if(status===503)allowed.push("service_unavailable");}
@@ -28,8 +32,8 @@ export function presentationError(operation:PresentationOperation,status:number,
  if(["assetContent","assetHead"].includes(operation)){if(status===400)allowed.push("invalid_range");if(status===416)allowed.push("range_not_satisfiable");}
  if(typeof error.code!=="string"||!allowed.includes(error.code))return generic;
  const details:ErrorDetail[]=[];
- if(Array.isArray(error.details)&&error.details.length<=64&&["team_validation_error","validation_error","navigation_managed_separately","presentation_not_publishable","presentation_incompatible","asset_in_use"].includes(error.code))for(const d of error.details){
-  if(d&&typeof d==="object"&&typeof d.field==="string"&&d.field.length<=240&&typeof d.reason==="string"&&reasons.has(d.reason)&&(/^team(?:\.(?:founders|members))?(?:\.[0-9a-f-]{36}(?:\.(?:firstName|lastName|email|phone|photoAssetId|focalPoint))?)?$/.test(d.field)||footerField.test(d.field)||footerAddressField.test(d.field)||galeristField.test(d.field)||themeField.test(d.field)||pageField.test(d.field)||inputField.test(d.field)||artworkFocusField.test(d.field)||artworkField.test(d.field)))details.push({field:d.field,reason:d.reason});
+ if(Array.isArray(error.details)&&error.details.length<=64&&["team_validation_error","validation_error","validation_failed","navigation_managed_separately","presentation_not_publishable","presentation_incompatible","asset_in_use"].includes(error.code))for(const d of error.details){
+  if(d&&typeof d==="object"&&typeof d.field==="string"&&d.field.length<=240&&typeof d.reason==="string"&&reasons.has(d.reason)&&(/^team(?:\.(?:founders|members))?(?:\.[0-9a-f-]{36}(?:\.(?:firstName|lastName|email|phone|photoAssetId|focalPoint))?)?$/.test(d.field)||footerField.test(d.field)||footerAddressField.test(d.field)||galeristField.test(d.field)||themeField.test(d.field)||pageField.test(d.field)||nestedPageField.test(d.field)||metadataField.test(d.field)||languageField.test(d.field)||inputField.test(d.field)||artworkFocusField.test(d.field)||artworkField.test(d.field)))details.push({field:d.field,reason:d.reason});
  }
  return {status,code:error.code,requestId:typeof error.requestId==="string"&&/^[0-9a-f-]{36}$/.test(error.requestId)?error.requestId:undefined,retryAfter:status===429&&retry&&/^[1-9][0-9]{0,5}$/.test(retry)?retry:undefined,...(details.length?{details}:{})};
 }

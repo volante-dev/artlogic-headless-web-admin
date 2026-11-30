@@ -13,7 +13,7 @@ export class BffError extends Error {
 }
 export function failure(error:unknown):NextResponse {
   const known=error instanceof BffError?error:new BffError(503,"service_unavailable");
-  const response=NextResponse.json({error:{code:known.code,message:messages[known.status]??messages[503],requestId:known.requestId,...(known.details?{details:known.details}:{}),...(known.runId?{details:[{field:"runId",reason:known.runId}]}:{})}},{status:known.status,headers:privateHeaders});
+  const response=NextResponse.json({error:{code:known.code,message:known.status===422?"Des contenus ou traductions obligatoires doivent être complétés.":messages[known.status]??messages[503],requestId:known.requestId,...(known.details?{details:known.details}:{}),...(known.runId?{details:[{field:"runId",reason:known.runId}]}:{})}},{status:known.status,headers:privateHeaders});
   if(known.retryAfter)response.headers.set("Retry-After",known.retryAfter);return response;
 }
 export interface BackendInput {bytes?:Uint8Array;mime?:string;session?:string;csrf?:string;body?:unknown;params?:Record<string,string>;query?:URLSearchParams;idempotencyKey?:string;ifMatch?:string}
