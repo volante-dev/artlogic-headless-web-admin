@@ -46,6 +46,7 @@ button.logout-button { width:100%; justify-content:flex-start; background:transp
 button.logout-button:hover { background:var(--admin-control); color:var(--admin-ink); }
 .logout-control p { margin:12px 0 0; color:var(--admin-error); font-size:.9375rem; }
 .admin-main { max-width:none; margin:0 0 0 280px; padding:48px 32px 48px 24px; }
+.admin-public-content { display:contents; }
 .admin-content { max-width:1400px; margin-inline:auto; min-width:0; }
 .admin-mobile-bar { display:none; }
 .workspace-panel,.work-panel { background:var(--admin-paper); box-shadow:var(--admin-raised); border-radius:16px; padding:28px; min-width:0; }
@@ -62,7 +63,7 @@ button.logout-button:hover { background:var(--admin-control); color:var(--admin-
 .home-panel-links a { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-block:16px; border-bottom:1px solid var(--admin-divider); text-decoration:none; color:var(--admin-ink); }
 .home-panel-links a:hover { color:var(--admin-primary); }
 .home-panel-links svg { width:18px; flex-shrink:0; }
-main:has(>.notice) { min-height:100dvh; display:grid; align-items:center; justify-items:center; padding:32px 24px; }
+main:has(.notice) { min-height:100dvh; display:grid; align-items:center; justify-items:center; padding:32px 24px; }
 .notice { padding:40px; border-radius:16px; box-shadow:var(--admin-raised); max-width:480px; width:100%; }
 .login-brand { padding:20px; margin-bottom:28px; background:var(--admin-accent); color:var(--admin-ink); border-radius:4px; font-size:1.5rem; line-height:1.25; overflow-wrap:anywhere; }
 .notice h1 { font-size:2rem; } .notice p { color:var(--admin-muted); }

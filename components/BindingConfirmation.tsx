@@ -11,9 +11,9 @@ export function BindingConfirmation({siteName,version,csrfCookie}:{siteName:stri
   if(!result.ok)throw new Error(result.status===409?"Le rattachement a changé. Rechargez la page avant de confirmer.":"La confirmation n’a pas abouti. Réessayez ou reconnectez-vous.");
   router.refresh();
  }catch(cause){setError(cause instanceof Error?cause.message:"La confirmation n’a pas abouti.");setPending(false);}}
- return <main id="contenu" style={{minHeight:"100dvh",display:"grid",placeItems:"center",padding:24}}><Stack spacing={3} sx={{width:"100%",maxWidth:560,p:4,bgcolor:"background.paper",borderRadius:2,boxShadow:1}}>
+ return <section style={{minHeight:"calc(100dvh - 64px)",display:"grid",placeItems:"center",padding:24}}><Stack spacing={3} sx={{width:"100%",maxWidth:560,p:4,bgcolor:"background.paper",borderRadius:2,boxShadow:1}}>
   <Typography component="h1" variant="h4">{siteName}</Typography><Typography>Confirmez que ce site est bien celui de votre entreprise pour accéder à son administration.</Typography>
   {error&&<Alert severity="error">{error}</Alert>}
   <Button variant="contained" size="large" disabled={pending} onClick={confirm}>{pending?"Confirmation…":"Confirmer le rattachement"}</Button><LogoutButton csrfCookie={csrfCookie}/>
- </Stack></main>;
+ </Stack></section>;
 }

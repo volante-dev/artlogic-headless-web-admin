@@ -148,3 +148,18 @@ Quand le module est configuré, `/connectors/chatgpt` gère les connexions et le
 `/store` gère les produits et stocks, commandes et expéditions manuelles, paramètres vendeur/livraison/taxes, versions légales immuables, incidents et rétractations. Les droits SSO, le site courant, le CSRF, les révisions et intentions sont vérifiés côté API à chaque action. La finance vient de Stripe ; retours physiques et remboursements sont distincts. Les modèles légaux doivent être complétés et validés avant publication et ouverture réelle.
 
 `COMMERCE_ENABLED=false` ne supprime pas l’administration des engagements historiques. Aucune clé secrète Stripe n’appartient à l’admin. Configuration, rapprochement et suspension : [runbook Commerce](../backend/docs/runbooks/commerce-operations.md). Voir la [recette032](../backend/specs/032-optional-store-commerce/quickstart.md) pour les fixtures isolées et les limites de qualification. La livraison utilise main et l’intégration Git existante.
+
+
+## Cadre de navigation persistant
+
+Le layout racine conserve le menu et le cadre de l’admin pendant les navigations.
+Les états Suspense des pages restent dans la zone de contenu. `AuthorizedPage`
+autorise chaque nouveau rendu avant de charger ses données ; sa lecture de session
+est dédupliquée uniquement dans le rendu serveur courant, jamais entre navigations.
+Les métadonnées du menu suivent les autorisations de la page et sont retirées lors
+d’un refus de session, d’un rattachement à confirmer ou d’une déconnexion.
+
+Ce changement se déploie avec l’admin seul, sans modification d’API, de cookie ou
+de contrat SSO. Le rollback de l’admin reste indépendant. Après build, la commande
+backend `pnpm test:admin:loading` couvre aussi les navigations desktop/mobile lentes,
+les refus de session, la sortie non enregistrée, le focus clavier et la déconnexion.

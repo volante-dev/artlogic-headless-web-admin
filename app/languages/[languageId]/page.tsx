@@ -5,7 +5,7 @@ import {readAdminLanguageManagementPolicy} from '@/lib/bff/site-language-policy'
 import {languageBackend} from '@/lib/bff/site-languages';
 import {BffError,uuidPattern} from '@/lib/bff/client';
 import type {components} from '@/lib/bff/language-contract.generated';
-export default function LanguagePage({params,searchParams}:{params:Promise<{languageId:string}>;searchParams:Promise<Record<string,string|string[]|undefined>>}){return <Suspense fallback={<main><p role="status">Chargement des traductions…</p></main>}><AuthorizedPage render={async({csrfCookie})=>{
+export default function LanguagePage({params,searchParams}:{params:Promise<{languageId:string}>;searchParams:Promise<Record<string,string|string[]|undefined>>}){return <Suspense fallback={<div><p role="status">Chargement des traductions…</p></div>}><AuthorizedPage render={async({csrfCookie})=>{
  const {languageId}=await params;if(!uuidPattern.test(languageId))throw new BffError(404,'resource_not_found');const policy=await readAdminLanguageManagementPolicy(),language=policy.policy?.languages.find(value=>value.id===languageId);if(!language||!policy.capabilities)throw new BffError(404,'resource_not_found');
  const query=await searchParams,targetId=query.targetId,fieldId=query.fieldId,scope=query.scope??'public';if(targetId!==undefined&&(typeof targetId!=='string'||!uuidPattern.test(targetId))||fieldId!==undefined&&(typeof fieldId!=='string'||fieldId.length>160)||typeof scope!=='string'||!['public','scheduled','draft'].includes(scope))throw new BffError(400,'invalid_request');
  const sources=await languageBackend<components['schemas']['TargetPage']>('listLanguageTargets',{params:{languageId},query:{scope,limit:50}});
