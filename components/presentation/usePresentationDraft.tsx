@@ -1,8 +1,8 @@
 "use client";
 import {usePublicationFeedback,type PublicationResult} from "../PublicationFeedback";
 import {resourceVersion} from "@/lib/resource-version";
-import {createContext,useCallback,useContext,useEffect,useState} from "react";
-import type {Capabilities,Draft,Release,Validation} from "./types";
+import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
+import type {Capabilities,Draft,Validation} from "./types";
 export class PresentationError extends Error{constructor(readonly status:number,readonly code:string,readonly details:Validation["diagnostics"]=[]){super(code);}}
 export function csrfValue(name:string){return document.cookie.split(";").map(v=>v.trim()).find(v=>v.startsWith(name+"="))?.slice(name.length+1)??"";}
 export async function presentationFetch<T>(path:string,options:{method?:string;body?:unknown;etag?:string;csrfCookie?:string;signal?:AbortSignal}={}){
@@ -15,9 +15,10 @@ export function presentationErrorMessage(error:unknown){if(error instanceof Pres
 function useDraftState(csrfCookie:string,siteOrigin:string,locales:readonly {code:string;label:string}[],defaultLocale:string,previewSiteOrigin?:string){
  const feedback=usePublicationFeedback();
  const [teamDirty,setTeamDirty]=useState(false);
- const [draft,setDraft]=useState<Draft|null>(null),[etag,setEtag]=useState(""),[capabilities,setCapabilities]=useState<Capabilities|null>(null),[history,setHistory]=useState<Release[]>([]),[validation,setValidation]=useState<Validation|null>(null),[error,setError]=useState(""),[status,setStatus]=useState(""),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[comparison,setComparison]=useState<{data:Draft;etag:string}|null>(null),[publishedEpoch,setPublishedEpoch]=useState(0);
- const readBundle=useCallback(()=>Promise.all([presentationFetch<Draft>(""),presentationFetch<Capabilities>("/capabilities"),presentationFetch<{items:Release[]}>("/publications")]),[]);
- const acceptBundle=useCallback(([current,caps,releases]:Awaited<ReturnType<typeof readBundle>>)=>{setDraft(current.data);setEtag(current.etag);setCapabilities(caps.data);setHistory(releases.data.items);return current;},[]);
+ const [draft,setDraft]=useState<Draft|null>(null),[etag,setEtag]=useState(""),[capabilities,setCapabilities]=useState<Capabilities|null>(null),[validation,setValidation]=useState<Validation|null>(null),[error,setError]=useState(""),[status,setStatus]=useState(""),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[comparison,setComparison]=useState<{data:Draft;etag:string}|null>(null),[publishedEpoch,setPublishedEpoch]=useState(0);
+ const pendingBundle=useRef<Promise<[{data:Draft;etag:string},{data:Capabilities;etag:string}]>|null>(null);
+ const readBundle=useCallback(()=>{if(pendingBundle.current)return pendingBundle.current;const request=Promise.all([presentationFetch<Draft>(""),presentationFetch<Capabilities>("/capabilities")]);pendingBundle.current=request;const clear=()=>{if(pendingBundle.current===request)pendingBundle.current=null;};void request.then(clear,clear);return request;},[]);
+ const acceptBundle=useCallback(([current,caps]:Awaited<ReturnType<typeof readBundle>>)=>{setDraft(current.data);setEtag(current.etag);setCapabilities(caps.data);return current;},[]);
  const reload=useCallback(()=>readBundle().then(acceptBundle),[readBundle,acceptBundle]);
  useEffect(()=>{let active=true;void readBundle().then(value=>{if(active)acceptBundle(value);}).catch(e=>{if(active)setError(presentationErrorMessage(e));});return()=>{active=false;};},[readBundle,acceptBundle]);
  function report(e:unknown,write=false){setError(presentationErrorMessage(e));if(e instanceof PresentationError&&((e.status===422&&e.code==="validation_failed")||(e.status===409&&e.code==="presentation_not_publishable")))setValidation({revision:draft?.revision??"1",publishable:false,diagnostics:e.details.map(d=>({...d,severity:"error"}))});if(write&&(!(e instanceof PresentationError)||[0,412,503].includes(e.status)))setUncertain(true);}
@@ -25,7 +26,7 @@ function useDraftState(csrfCookie:string,siteOrigin:string,locales:readonly {cod
  async function compare(){setBusy(true);try{setComparison(await presentationFetch<Draft>(""));setError("");}catch(e){report(e);}finally{setBusy(false);}}
  function acceptComparison(){if(comparison){setDraft(comparison.data);setEtag(comparison.etag);setComparison(null);setValidation(null);setUncertain(false);setStatus("Version enregistrée relue. Vos champs en cours d’édition sont conservés ; vérifiez-les avant de sauvegarder.");}}
  async function publish(action:()=>Promise<PublicationResult>){setStatus("");return feedback.run(action,{errorMessage:presentationErrorMessage});}
- return {teamDirty,setTeamDirty,acceptExternalVersion:(tag:string)=>setEtag(tag),draft,etag,capabilities,history,validation,setValidation,error,setError,status,setStatus,busy:busy||feedback.publishing,publish,uncertain,comparison,compare,acceptComparison,reload,mutate,report,publishedEpoch,confirmPublication:()=>setPublishedEpoch(v=>v+1),csrfCookie,siteOrigin,previewSiteOrigin,locales,defaultLocale};
+ return {teamDirty,setTeamDirty,acceptExternalVersion:(tag:string)=>setEtag(tag),draft,etag,capabilities,validation,setValidation,error,setError,status,setStatus,busy:busy||feedback.publishing,publish,uncertain,comparison,compare,acceptComparison,reload,mutate,report,publishedEpoch,confirmPublication:()=>setPublishedEpoch(v=>v+1),csrfCookie,siteOrigin,previewSiteOrigin,locales,defaultLocale};
 }
 const Context=createContext<ReturnType<typeof useDraftState>|null>(null);
 export function PresentationDraftProvider({csrfCookie,siteOrigin,locales,defaultLocale,previewSiteOrigin,children}:{csrfCookie:string;siteOrigin:string;previewSiteOrigin?:string;locales:readonly {code:string;label:string}[];defaultLocale:string;children:React.ReactNode}){const state=useDraftState(csrfCookie,siteOrigin,locales,defaultLocale,previewSiteOrigin);return <Context value={state}>{children}</Context>;}

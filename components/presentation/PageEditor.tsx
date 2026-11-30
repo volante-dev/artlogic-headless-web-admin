@@ -4,7 +4,7 @@ import {TeamSectionFields} from "./TeamSectionFields";
 import {PageMetadataFields} from "./PageMetadataFields";
 import {GaleristPageSettings} from "./GaleristPageSettings";
 import {suggestGaleristSlug} from "../../lib/presentation/galerist-slug.generated";
-import {useEffect,useState} from "react";
+import {useEffect,useEffectEvent,useState} from "react";
 import {useRouter,useSearchParams} from "next/navigation";
 import {Alert,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,Divider,FormControlLabel,MenuItem,Skeleton,Stack,TextField,Typography} from "@mui/material";
 import {pageLabels,reasonLabels,type DraftPage,type PageKey,type Section,type Validation} from "./types";
@@ -22,8 +22,20 @@ import {useUnsavedChanges} from "./useUnsavedChanges";
 import {duplicateSection,moveComposedSection,composedSectionIds,sectionLabels} from "./page-editor";
 export function PageEditor({pageKey}:{pageKey:PageKey}){
  const state=usePresentationDraft(),[initial,setInitial]=useState<DraftPage|null>(null),[error,setError]=useState(""),[teamEditing,setTeamEditing]=useState(false),[teamPlacement,setTeamPlacement]=useState<TeamPlacement|null>(null),[loadedTag,setLoadedTag]=useState(""),[teamError,setTeamError]=useState("");
- const reload=state.reload;
- useEffect(()=>{let active=true;void (async()=>{let caps;try{caps=await teamCapabilities();}catch(e){if(active)setTeamError(presentationErrorMessage(e));caps={writable:false};}for(let attempt=0;attempt<2;attempt++){const [result,base]=await Promise.all([presentationFetch<DraftPage>("/pages/"+pageKey),reload()]);let team=null;if(caps.writable)try{team=await presentationFetch<TeamState>("/team",{signal:AbortSignal.timeout(3000)});}catch(e){if(active)setTeamError(presentationErrorMessage(e));caps={writable:false};}if(result.etag!==base.etag||team&&team.etag!==result.etag)continue;if(active){setTeamEditing(caps.writable);setTeamPlacement(team?.data.placements.find(p=>p.pageKey===pageKey)??null);setLoadedTag(result.etag);setInitial(result.data);}return;}throw new PresentationError(412,"version_conflict");})().catch(e=>{if(active)setError(presentationErrorMessage(e));});return()=>{active=false;};},[pageKey,reload]);
+ const reload=state.reload,currentVersion=useEffectEvent(()=>state.etag);
+ useEffect(()=>{let active=true;const controller=new AbortController();void (async()=>{
+  const capsPromise=teamCapabilities().catch(e=>{if(active)setTeamError(presentationErrorMessage(e));return {writable:false};});
+  let baseline=currentVersion();
+  for(let attempt=0;attempt<2;attempt++){
+   const [result,teamResult]=await Promise.all([presentationFetch<DraftPage>("/pages/"+pageKey,{signal:controller.signal}),capsPromise.then(async caps=>{
+    if(!caps.writable)return {writable:false,team:null};
+    try{return {writable:true,team:await presentationFetch<TeamState>("/team",{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(3000)])})};}catch(e){if(active)setTeamError(presentationErrorMessage(e));return {writable:false,team:null};}
+   })]);
+   if(!active)return;
+   if(result.etag!==baseline||teamResult.team&&teamResult.team.etag!==result.etag){if(attempt===0){baseline=(await reload()).etag;continue;}throw new PresentationError(412,"version_conflict");}
+   setTeamEditing(teamResult.writable);setTeamPlacement(teamResult.team?.data.placements.find(p=>p.pageKey===pageKey)??null);setLoadedTag(result.etag);setInitial(result.data);return;
+  }
+ })().catch(e=>{if(active)setError(presentationErrorMessage(e));});return()=>{active=false;controller.abort();};},[pageKey,reload]);
  if(error)return <Alert severity="error">{error}</Alert>;
  return initial?.page.pageKey===pageKey&&state.capabilities?<>{teamError&&<Alert severity="warning">Équipe : {teamError} Les autres sections restent disponibles.</Alert>}<PageForm key={pageKey} initial={initial} teamEditing={teamEditing} initialPlacement={teamPlacement} initialTag={loadedTag} manifest={editorManifest(state.capabilities)}/></>:<Skeleton height={180} aria-label="Chargement de la page"/>;
 }
