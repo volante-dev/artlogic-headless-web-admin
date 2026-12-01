@@ -18,6 +18,7 @@ const links=[
  ["/site-content","Contenu du site","content"],
  ["/languages","Langues","content"],
  ["/link-in-bio","Link in bio","content"],
+ ["/masterpieces","Masterpieces","content"],
  ["/legal","Mentions légales","content"],
  ["/forms","Formulaires","content"],
  ["/inquiries","Demandes","inquiries"],
