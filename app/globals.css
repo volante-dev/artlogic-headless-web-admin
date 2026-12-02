@@ -73,6 +73,12 @@ dt { color:var(--admin-muted); font-size:.9375rem; } dd { margin:8px 0 0; overfl
 .run-list { list-style:none; padding:8px 28px; margin-block:24px; border-radius:16px; box-shadow:var(--admin-raised); }
 .run-list li { padding-block:20px; border-bottom:1px solid var(--admin-divider); } .run-list li:last-child { border-bottom:0; }
 .run-list span { display:block; margin-top:8px; font-size:.875rem; overflow-wrap:anywhere; color:var(--admin-muted); }
+.sync-report { max-width:75ch; overflow-wrap:anywhere; }
+.sync-report h3 { margin-top:32px; }
+.sync-report summary { cursor:pointer; padding-block:12px; color:var(--admin-primary); }
+.sync-report-artworks,.sync-report-sections { list-style:none; padding:0; margin-block:16px; }
+.sync-report-artworks li,.sync-report-sections li { padding-block:16px; border-bottom:1px solid var(--admin-divider); }
+.sync-report-artworks span,.sync-report-sections span { display:block; margin-top:4px; color:var(--admin-muted); }
 .sync-history-heading { margin-top:32px; }
 ::selection { background:var(--admin-primary); color:#fff; }
 input,textarea { caret-color:var(--admin-primary); }
