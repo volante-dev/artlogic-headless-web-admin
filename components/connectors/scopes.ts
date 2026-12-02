@@ -1,6 +1,6 @@
 export const scopeLabels:Record<string,{label:string;description:string}>={
- "site.read":{label:"Consulter le site",description:"Lire les contenus, les brouillons et les réglages autorisés."},
- "site.draft":{label:"Préparer et enregistrer des brouillons",description:"Préparer des propositions et enregistrer les modifications demandées."},
+ "site.read":{label:"Consulter le site",description:"Lire les contenus, les brouillons, les réglages autorisés, les messages reçus et les demandes d’expertise."},
+ "site.draft":{label:"Préparer et enregistrer des brouillons",description:"Préparer des propositions, enregistrer les modifications demandées et marquer les messages comme lus ou non lus."},
  "site.publish":{label:"Publier des modifications",description:"Appliquer une publication explicitement demandée et vérifiée."},
  "site.sync":{label:"Synchroniser le catalogue",description:"Lancer une synchronisation Artlogic et en suivre le résultat."},
  "site.inventory.read":{label:"Consulter l’inventaire",description:"Lire les œuvres, les images et la logistique autorisées, sans accès financier implicite."},
