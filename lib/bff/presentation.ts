@@ -28,6 +28,9 @@ export async function presentationRequest(operation:PresentationOperation,reques
  const route=presentationOperations[operation],mutation=!["GET","HEAD"].includes(route.method),proof=mutation?mutationProof(request):{session:await requiredSession()},config=loadConfig();
  if(operation.startsWith("team")&&mutation&&config.PRESENTATION_TEAM_EDITOR_ENABLED!=="true")throw new BffError(409,"team_unavailable");
  const headers=new Headers({Accept:"application/json","X-BFF-Key":stringValue(config,"BFF_SERVICE_KEY"),"X-Admin-Session":proof.session});if("csrf" in proof)headers.set("X-CSRF-Token",proof.csrf);
+ const profile=request.headers.get("x-footer-location-contract"),confirm=request.headers.get("x-footer-location-confirm");
+ if(profile!==null){if(profile!=="1")throw new BffError(400,"validation_error");headers.set("X-Footer-Location-Contract","1");}
+ if(confirm!==null){if(confirm!=="1"||profile!=="1"||operation!=="footerSave")throw new BffError(400,"validation_error");headers.set("X-Footer-Location-Confirm","1");}
  const expectsTag=mutation&&operation!=="assetCreate",tag=operation.startsWith("asset")?presentationAssetTag:presentationTag;
  if(expectsTag){const value=request.headers.get("if-match");if(!value)throw new BffError(428,"precondition_required");if(!tag.test(value))throw new BffError(400,"validation_error");headers.set("If-Match",value);}
  let body:ArrayBuffer|undefined;
