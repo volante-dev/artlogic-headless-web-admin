@@ -4788,5 +4788,148 @@ export const linkInBioSchemas = {
       "lineHeight",
       "letterSpacingEm"
     ]
+  },
+  "InlineRequest_saveLinkInBioPostTarget": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "target": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/LibInternalTarget"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "target"
+    ],
+    "$defs": {
+      "LibInternalTarget": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "page",
+                "type": "string"
+              },
+              "pageKey": {
+                "type": "string",
+                "enum": [
+                  "home",
+                  "news",
+                  "artworks",
+                  "exhibitions",
+                  "publications",
+                  "expertise",
+                  "contact",
+                  "galerist",
+                  "legal"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "pageKey"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "article",
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "artwork",
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "InlineRequest_publishLinkInBio": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "draftRevision": {
+        "$ref": "#/$defs/LibRevision"
+      }
+    },
+    "required": [
+      "draftRevision"
+    ],
+    "$defs": {
+      "LibRevision": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 20,
+        "pattern": "^(0|[1-9][0-9]*)$"
+      }
+    }
+  },
+  "InlineRequest_scheduleLinkInBioSync": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "accountId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "recent",
+          "history"
+        ]
+      }
+    },
+    "required": [
+      "accountId",
+      "mode"
+    ]
+  },
+  "InlineRequest_purgeLinkInBioInstagramAccount": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "const": true,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "confirm"
+    ]
   }
 } as const;

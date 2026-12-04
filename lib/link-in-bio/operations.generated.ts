@@ -136,7 +136,7 @@ export const linkInBioOperations = [
     "id": "saveLinkInBioPostTarget",
     "method": "PUT",
     "path": "/v1/admin/link-in-bio/draft/posts/{postId}/target",
-    "bodySchema": "undefined",
+    "bodySchema": "InlineRequest_saveLinkInBioPostTarget",
     "querySchema": null,
     "headerSchema": {
       "type": "object",
@@ -229,7 +229,7 @@ export const linkInBioOperations = [
     "id": "publishLinkInBio",
     "method": "POST",
     "path": "/v1/admin/link-in-bio/publications",
-    "bodySchema": "undefined",
+    "bodySchema": "InlineRequest_publishLinkInBio",
     "querySchema": null,
     "headerSchema": {
       "type": "object",
@@ -406,7 +406,7 @@ export const linkInBioOperations = [
     "id": "scheduleLinkInBioSync",
     "method": "POST",
     "path": "/v1/admin/link-in-bio/sync-runs",
-    "bodySchema": "undefined",
+    "bodySchema": "InlineRequest_scheduleLinkInBioSync",
     "querySchema": null,
     "headerSchema": null,
     "responseSchemas": {
@@ -446,7 +446,7 @@ export const linkInBioOperations = [
     "id": "purgeLinkInBioInstagramAccount",
     "method": "POST",
     "path": "/v1/admin/link-in-bio/accounts/{accountId}/purge",
-    "bodySchema": "undefined",
+    "bodySchema": "InlineRequest_purgeLinkInBioInstagramAccount",
     "querySchema": null,
     "headerSchema": {
       "type": "object",
