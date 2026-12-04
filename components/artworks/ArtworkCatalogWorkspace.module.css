@@ -19,3 +19,12 @@
 
 .reserveRow .image{max-width:100%}.image span{min-width:0;max-width:100%;overflow-wrap:anywhere}.workspace>a{overflow-wrap:anywhere}.workspace :global(.MuiSwitch-input){width:100%;left:0}
 .workspace :global(.MuiButton-root){min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+/* While moving a work, its actual slot remains in the grid as a quiet placeholder. */
+.grid{position:relative}
+.workspace[data-dragging=true]{user-select:none;cursor:grabbing}
+.card[data-drag-source=true]>*{opacity:0;pointer-events:none}
+.card[data-drag-source=true]::before{content:"";position:absolute;inset:0;border-radius:4px;background:rgba(41,82,222,.045);outline:1px dashed rgba(41,82,222,.28);pointer-events:none}
+.proxy{box-sizing:border-box;padding:0;opacity:.98;max-height:none;overflow:hidden;border-radius:4px;box-shadow:0 10px 32px rgba(41,55,88,.22)}
+@media(hover:hover) and (pointer:fine){.image[data-draggable=true]{cursor:grab}.workspace[data-dragging=true] .image[data-draggable=true]{cursor:grabbing}}
+@media(prefers-reduced-motion:reduce){.proxy{box-shadow:none}}
