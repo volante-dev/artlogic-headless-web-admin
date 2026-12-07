@@ -1,0 +1,10 @@
+import {test,expect} from '@playwright/test';
+import {composedSectionIds,moveComposedSection} from '../../components/presentation/page-editor';
+import type {Page} from '../../components/presentation/types';
+import type {InstagramPlacement} from '../../lib/presentation/instagram-client';
+const ids=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333','44444444-4444-4444-8444-444444444444'];
+const base={pageKey:'home',sections:ids.slice(0,2).map(id=>({id,type:'text',schemaVersion:1,variant:'standard',hidden:false,props:{heading:{fr:'Test'}}}))} as Page;
+const ig=(id:string,side:'beforeTeam'|'afterTeam',order:number):InstagramPlacement=>({id,pageKey:'home',enabled:true,afterSectionId:ids[0]!,side,order});
+test('composed Instagram ordering preserves slots and moves past team',()=>{const page={...base,teamPlacement:{id:ids[2]!,pageKey:'home' as const,enabled:true,afterSectionId:ids[0]!,title:null},instagramPlacements:[ig(ids[3]!,'beforeTeam',0)]};expect(composedSectionIds(page)).toEqual([ids[0],ids[3],ids[2],ids[1]]);const moved=moveComposedSection(page,ids[3]!,1);expect(moved.instagramPlacements?.[0]?.side).toBe('afterTeam');expect(composedSectionIds(moved)).toEqual([ids[0],ids[2],ids[3],ids[1]]);expect(moved.teamPlacement?.afterSectionId).toBe(ids[0]);});
+test('hidden IG remains editable and distinct slots are preserved',()=>{const page={...base,instagramPlacements:[ig(ids[2]!,'afterTeam',0),{...ig(ids[3]!,'afterTeam',0),enabled:false,afterSectionId:ids[1]!}]};expect(composedSectionIds(page)).toEqual([ids[0],ids[2],ids[1],ids[3]]);const moved=moveComposedSection(page,ids[3]!,-1);expect(composedSectionIds(moved)).toEqual([ids[0],ids[2],ids[3],ids[1]]);expect(moved.instagramPlacements?.map(p=>[p.afterSectionId,p.order,p.enabled])).toEqual([[ids[0],0,true],[ids[0],1,false]]);});
+test('core only editing keeps the legacy shape',()=>{const moved=moveComposedSection(base,ids[0]!,1);expect(composedSectionIds(moved)).toEqual([ids[1],ids[0]]);expect(moved).not.toHaveProperty('instagramPlacements');});

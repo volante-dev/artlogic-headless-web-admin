@@ -1,3 +1,4 @@
+import {validInstagramResponse} from './instagram-validation';
 import {adminLanguageBusinessHeaders} from './language-business-headers';
 import {validTeamResponse} from "./team-validation";
 import "server-only";
@@ -31,6 +32,7 @@ export async function presentationRequest(operation:PresentationOperation,reques
  const profile=request.headers.get("x-footer-location-contract"),confirm=request.headers.get("x-footer-location-confirm");
  if(profile!==null){if(profile!=="1")throw new BffError(400,"validation_error");headers.set("X-Footer-Location-Contract","1");}
  if(confirm!==null){if(confirm!=="1"||profile!=="1"||operation!=="footerSave")throw new BffError(400,"validation_error");headers.set("X-Footer-Location-Confirm","1");}
+ const instagram=request.headers.get("x-presentation-instagram");if(instagram!==null){if(instagram!=="1"||!["validation","publications","publish","restore"].includes(operation))throw new BffError(400,"validation_error");headers.set("X-Presentation-Instagram","1");}
  const expectsTag=mutation&&operation!=="assetCreate",tag=operation.startsWith("asset")?presentationAssetTag:presentationTag;
  if(expectsTag){const value=request.headers.get("if-match");if(!value)throw new BffError(428,"precondition_required");if(!tag.test(value))throw new BffError(400,"validation_error");headers.set("If-Match",value);}
  let body:ArrayBuffer|undefined;
@@ -38,7 +40,7 @@ export async function presentationRequest(operation:PresentationOperation,reques
  else if(mutation){
   const mime=request.headers.get("content-type")?.split(";")[0]??"",binary=operation==="assetUpload";
   if(binary?!["image/png","image/jpeg","image/webp","video/mp4","font/woff2"].includes(mime):mime!=="application/json")throw new BffError(415,"unsupported_media_type");
-  const limit=binary?(mime==="video/mp4"?20971520:mime==="font/woff2"?2097152:10485760):operation.startsWith("assetUpload")?4096:operation==="pageSave"||operation==="teamPageSave"?8388608:operation==="teamSave"||operation==="footerSave"||operation==="theme"||operation==="artworkSave"?262144:16384;
+  const limit=binary?(mime==="video/mp4"?20971520:mime==="font/woff2"?2097152:10485760):operation.startsWith("assetUpload")?4096:operation==="pageSave"||operation==="teamPageSave"||operation==="instagramPageSave"?8388608:operation==="teamSave"||operation==="footerSave"||operation==="theme"||operation==="artworkSave"?262144:16384;
   const bytes=await boundedBytes(request.body,limit);if(!binary)try{JSON.parse(bytes.toString("utf8"));}catch{throw new BffError(400,"validation_error");}
   body=new Uint8Array(bytes).buffer;headers.set("Content-Type",mime);
  }
@@ -48,11 +50,12 @@ export async function presentationRequest(operation:PresentationOperation,reques
   const response=await fetch(stringValue(config,"BACKEND_URL").replace(/\/$/,"")+path+(query.size?"?"+query:""),{method:route.method,headers,body,cache:"no-store",redirect:"error",signal:AbortSignal.any([request.signal,AbortSignal.timeout(numberValue(config,"REQUEST_TIMEOUT_MS"))])});
   if(response.status===204)return new NextResponse(null,{status:204,headers:privateHeaders});
   if(response.headers.get("content-type")?.split(";")[0]!=="application/json"){await response.body?.cancel();throw new BffError(503,"dependency_unavailable");}
-  let data:unknown;try{data=JSON.parse((await boundedBytes(response.body,response.ok?(operation==="pageRead"?10485760:2097152):65536)).toString("utf8"));}catch{throw new BffError(503,"dependency_unavailable");}
+  let data:unknown;try{data=JSON.parse((await boundedBytes(response.body,response.ok?(["pageRead","instagramPageRead","instagramPageSave"].includes(operation)?10485760:2097152):65536)).toString("utf8"));}catch{throw new BffError(503,"dependency_unavailable");}
   if(!response.ok){const e=presentationError(operation,response.status,data,response.headers.get("retry-after"));throw new BffError(e.status,e.code,e.requestId,e.retryAfter,undefined,"details" in e?e.details:undefined);}
+  if((operation.startsWith("instagram")||instagram==="1")&&!validInstagramResponse(operation,data))throw new BffError(503,"dependency_unavailable");
   if(operation.startsWith("team")&&!validTeamResponse(operation,data))throw new BffError(503,"dependency_unavailable");
   if(operation==="teamCapabilities"&&config.PRESENTATION_TEAM_EDITOR_ENABLED!=="true")data={...(data as Record<string,unknown>),writable:false};
-  const etag=resourceVersion(response.headers),tagRequired=["teamRead","teamSave","teamPageSave","artworkSettingsRead","artworkSettingsSave","footerRead","footerSave","read","pageRead","pageSave","artworkRead","artworkSave","theme","validation","publish","restore","assetCreate","assetRead","assetUpload","assetUploadCreate","assetUploadRead","assetUploadFinalize"].includes(operation),pattern=operation.startsWith("asset")?presentationAssetTag:presentationTag;
+  const etag=resourceVersion(response.headers),tagRequired=["instagramPageRead","instagramPageSave","teamRead","teamSave","teamPageSave","artworkSettingsRead","artworkSettingsSave","footerRead","footerSave","read","pageRead","pageSave","artworkRead","artworkSave","theme","validation","publish","restore","assetCreate","assetRead","assetUpload","assetUploadCreate","assetUploadRead","assetUploadFinalize"].includes(operation),pattern=operation.startsWith("asset")?presentationAssetTag:presentationTag;
   if(tagRequired&&(!etag||!pattern.test(etag)))throw new BffError(503,"dependency_unavailable");
   return NextResponse.json(data,{status:response.status,headers:{...privateHeaders,...(etag&&pattern.test(etag)?{ETag:etag,"X-Resource-Version":etag}:{})}});
  }catch(error){if(error instanceof BffError)throw error;throw new BffError(503,"dependency_unavailable");}

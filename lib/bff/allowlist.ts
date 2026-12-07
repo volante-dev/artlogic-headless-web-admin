@@ -215,6 +215,9 @@ export const articleOperations={
 } as const;
 export type ArticleOperation=keyof typeof articleOperations;
 export const presentationOperations={
+ instagramCapabilities:{method:"GET",path:"/v1/admin/presentation/instagram/capabilities"},
+ instagramPageRead:{method:"GET",path:"/v1/admin/presentation/instagram/pages/{pageKey}"},
+ instagramPageSave:{method:"PUT",path:"/v1/admin/presentation/instagram/pages/{pageKey}"},
  teamCapabilities:{method:"GET",path:"/v1/admin/presentation/team/capabilities"},
  teamRead:{method:"GET",path:"/v1/admin/presentation/team"},
  teamSave:{method:"PUT",path:"/v1/admin/presentation/team"},

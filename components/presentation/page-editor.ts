@@ -10,15 +10,26 @@ export function duplicateProps(props:Record<string,unknown>,fields:EditorField[]
 export function duplicateSection(section:Section,definition:SectionDefinition,active:string[]):Section{return {...section,id:crypto.randomUUID(),props:duplicateProps(section.props,definition.fields,active)} as Section;}
 export function moveSection(page:Page,index:number,offset:number):Page{const sections=[...page.sections],target=index+offset;if(target<0||target>=sections.length)return page;[sections[index],sections[target]]=[sections[target],sections[index]];return {...page,sections};}
 
-export function composedSectionIds(page:Page&{teamPlacement?:import("@/lib/presentation/team-client").TeamPlacement|null}){
- const ids=page.sections.map(s=>s.id),p=page.teamPlacement;if(!p)return ids;
- const at=p.afterSectionId===null?0:ids.includes(p.afterSectionId)?ids.indexOf(p.afterSectionId)+1:ids.length;
- ids.splice(at,0,p.id);return ids;
+type ComposedPage=Page&{teamPlacement?:import("@/lib/presentation/team-client").TeamPlacement|null;instagramPlacements?:import("@/lib/presentation/instagram-client").InstagramPlacement[]};
+const placementOrder=(a:NonNullable<ComposedPage["instagramPlacements"]>[number],b:NonNullable<ComposedPage["instagramPlacements"]>[number])=>a.order-b.order||a.id.localeCompare(b.id);
+export function composedSectionIds(page:ComposedPage){
+ const core=page.sections.map(s=>s.id),team=page.teamPlacement,ig=page.instagramPlacements??[];
+ if(!ig.length){if(!team)return core;const at=team.afterSectionId===null?0:core.includes(team.afterSectionId)?core.indexOf(team.afterSectionId)+1:core.length;core.splice(at,0,team.id);return core;}
+ const orphan=[...new Set([...ig.map(p=>p.afterSectionId),...(team?[team.afterSectionId]:[])].filter((a):a is string=>a!==null&&!core.includes(a)))].sort();
+ const slot=(anchor:string|null)=>{const items=ig.filter(p=>p.afterSectionId===anchor),before=items.filter(p=>p.side==="beforeTeam").sort(placementOrder).map(p=>p.id),after=items.filter(p=>p.side==="afterTeam").sort(placementOrder).map(p=>p.id);return [...before,...(team&&team.afterSectionId===anchor?[team.id]:[]),...after];};
+ const first=slot(null);return page.pageKey==='artworkDetail'&&core.length?[core[0]!,...first,...slot(core[0]!),...core.slice(1).flatMap(id=>[id,...slot(id)]),...orphan.flatMap(slot)]:[...first,...core.flatMap(id=>[id,...slot(id)]),...orphan.flatMap(slot)];
 }
-export function moveComposedSection<T extends Page&{teamPlacement?:import("@/lib/presentation/team-client").TeamPlacement|null}>(page:T,id:string,delta:number):T{
+/** Decompose a new composed order into core anchors and per-side ranks. No writes happen on reads. */
+export function recomposeSections<T extends ComposedPage>(page:T,ids:string[]):T{
+ const sections=[...page.sections].sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)),coreIds=new Set(sections.map(s=>s.id)),ig=page.instagramPlacements??[],team=page.teamPlacement;
+ const anchorFor=(id:string)=>{const at=ids.indexOf(id);for(let i=at-1;i>=0;i--)if(coreIds.has(ids[i]!))return ids[i]!;return null;};
+ const teamAnchor=team?anchorFor(team.id):null,teamIndex=team?ids.indexOf(team.id):-1;
+ const orders=new Map<string,number>();const placements=ig.map(p=>{const anchor=anchorFor(p.id),side=team&&teamAnchor===anchor&&ids.indexOf(p.id)<teamIndex?'beforeTeam' as const:'afterTeam' as const;return {...p,afterSectionId:anchor,side};}).sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)).map(p=>{const key=JSON.stringify([p.afterSectionId,p.side]),order=orders.get(key)??0;orders.set(key,order+1);return {...p,order};});
+ return {...page,sections,...(team?{teamPlacement:{...team,afterSectionId:teamAnchor}}:{}),...(page.instagramPlacements!==undefined?{instagramPlacements:placements}:{})};
+}
+export function moveComposedSection<T extends ComposedPage>(page:T,id:string,delta:number):T{
  const ids=composedSectionIds(page),index=ids.indexOf(id),target=index+delta;if(index<0||target<0||target>=ids.length)return page;
  [ids[index],ids[target]]=[ids[target],ids[index]];
- if(page.pageKey==="artworkDetail"&&ids[0]===page.teamPlacement?.id)return page;
- const sections=[...page.sections].sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)),teamIndex=page.teamPlacement?ids.indexOf(page.teamPlacement.id):-1;
- return {...page,sections,...(page.teamPlacement?{teamPlacement:{...page.teamPlacement,afterSectionId:teamIndex>0?ids[teamIndex-1]!:null}}:{})};
+ if(page.pageKey==="artworkDetail"&&ids[0]!==page.sections.find(s=>s.type==="artworkDetails")?.id)return page;
+ return recomposeSections(page,ids);
 }
