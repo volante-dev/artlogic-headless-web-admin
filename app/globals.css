@@ -180,3 +180,7 @@ input,textarea { caret-color:var(--admin-primary); }
 @media(max-width:800px){.composition-workspace-actions>span{max-width:none;flex-basis:100%}.composition-workspace-actions>button{flex:1 1 140px;min-width:0}}
 
 .composition-completion-guidance{font-size:.875rem;line-height:1.5;margin:0;color:var(--admin-ink)}
+
+.sso-privacy{margin:16px auto;padding:0 16px;max-width:960px;font-size:12px;color:var(--admin-text,#333);}
+.sso-privacy summary{width:fit-content;cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
+.sso-privacy p{max-width:65ch;line-height:1.5;}
