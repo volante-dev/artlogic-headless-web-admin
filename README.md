@@ -163,3 +163,7 @@ Ce changement se déploie avec l’admin seul, sans modification d’API, de coo
 de contrat SSO. Le rollback de l’admin reste indépendant. Après build, la commande
 backend `pnpm test:admin:loading` couvre aussi les navigations desktop/mobile lentes,
 les refus de session, la sortie non enregistrée, le focus clavier et la déconnexion.
+
+### Suivi d'optimisation des médias (046, option inactive)
+
+Quand l'API expose la capacité `MEDIA_PREPARATION_ADMIN_ENABLED`, la gestion des médias peut afficher séparément l'état de préparation technique et le dernier bilan de reprise. La disponibilité de la publication dépend toujours de l'original ; la préparation des dérivés ne la bloque pas. Les commandes retry/start/pause/resume passent par la session, CSRF et l'API versionnée avec clé idempotente. Les mêmes opérations sont disponibles dans le MCP quand la capacité est admise. Sans worker frais, consulter et mettre en pause reste possible ; lancer ou reprendre est indisponible. Ne pas utiliser un contournement navigateur du MCP. Déployer l'admin sur main uniquement sur demande et laisser les flags inactifs tant que le ledger 046 n'est pas qualifié.

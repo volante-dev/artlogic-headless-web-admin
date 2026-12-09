@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import {MediaOptimizationDetail} from "../presentation/MediaOptimization";
 import {useState} from "react";
 import {Alert,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,FormControlLabel,MenuItem,Stack,TextField} from "@mui/material";
 import {AssetPicker} from "../presentation/AssetPicker";
@@ -21,6 +22,7 @@ export function MediaField({value,onChange,locale,capabilities,csrfCookie,onUndo
  const editVideo=(change:Partial<NonNullable<EditorialMedia["video"]>>)=>onChange({...value,video:{autoplay:false,showSoundControl:true,posterAssetId:null,...value.video,...change}});
  const image=value.source.kind==="image"?"/api/presentation/assets/"+value.source.assetId+"/content":null;
  return <Stack spacing={3} className="editorial-media-fields">{image&&<Image unoptimized src={image} alt={value.alt[locale]??""} width={800} height={600} style={{width:"100%",height:"auto",maxHeight:320,objectFit:"contain"}}/>}<div><p className="editorial-media-kind">{value.source.kind==="artwork"?"Œuvre associée":value.source.kind==="image"?"Image":value.source.kind==="video"?"Vidéo":value.source.kind==="youtube"?"YouTube":"Vimeo"}</p><Button variant="outlined" onClick={()=>setSourceOpen(true)}>Changer le média</Button></div>
+ {(value.source.kind==="video"||value.source.kind==="image")&&<MediaOptimizationDetail key={value.source.assetId} id={value.source.assetId} csrfCookie={csrfCookie}/>}
  {value.source.kind==="artwork"&&<ArtworkMediaField value={value.source} onChange={source=>onChange({...value,source})}/>}
  <TextField data-editorial-field={fieldPrefix?fieldPrefix+".alt."+locale:undefined} label={"Texte alternatif — "+locale.toUpperCase()} value={value.alt[locale]??""} onChange={event=>onChange({...value,alt:{...value.alt,[locale]:event.target.value}})} slotProps={{htmlInput:{maxLength:4000}}} helperText={video?"Décrivez la vidéo pour les personnes qui ne peuvent pas la voir.":"Décrivez le visuel sans répéter sa légende."}/>
  <details className="editorial-block-settings"><summary>Cadrage et affichage</summary><MediaRenderFields value={value} onChange={onChange}/></details>
