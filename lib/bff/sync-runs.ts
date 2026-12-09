@@ -1,5 +1,5 @@
 import "server-only";
-import {backendJson,BffError} from "./client";
+import {backendJson,backendRequest,BffError} from "./client";
 import {sessionHandle} from "./cookies";
 import type {components} from "./generated";
 export type SyncRun=components["schemas"]["SyncRun"];
@@ -11,5 +11,5 @@ export function syncQuery(input:URLSearchParams):URLSearchParams{
   if(limit&&(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>100)||cursor&&cursor.length>4096)throw new BffError(400,"invalid_request");
   return input;
 }
-export async function listSyncRuns(query=new URLSearchParams()){return backendJson<SyncRunPage>("syncList",{session:await requiredSession(),query:syncQuery(query)});}
+export async function listSyncRuns(query=new URLSearchParams()){const result=await backendRequest<SyncRunPage>("syncList",{session:await requiredSession(),query:syncQuery(query)});return {...result.body,recentOrder:result.headers.get("x-sync-history-order")==="recent-v1"};}
 export async function getSyncRun(runId:string){return backendJson<SyncRun>("syncDetail",{session:await requiredSession(),params:{runId}});}

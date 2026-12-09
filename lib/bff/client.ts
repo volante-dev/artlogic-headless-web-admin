@@ -23,6 +23,7 @@ export async function backendRequest<T>(operation:Operation,input:BackendInput={
   const path=route.path.replace(/\{(\w+)\}/g,(_match,key)=>{const value=input.params?.[key];if(!value||!uuidPattern.test(value))throw new BffError(400,"invalid_request");return value;});
   // Build every header from trusted configuration/cookies. No browser headers are forwarded.
   const headers=new Headers({Accept:"application/json","X-BFF-Key":stringValue(config,"BFF_SERVICE_KEY")});
+  if(operation==="syncDetail")headers.set("X-Sync-Report-Contract","2");
   if(input.session)headers.set("X-Admin-Session",input.session);
   if(input.csrf)headers.set("X-CSRF-Token",input.csrf);
   if(input.body!==undefined)headers.set("Content-Type","application/json");
