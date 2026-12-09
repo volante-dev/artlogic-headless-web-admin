@@ -1,7 +1,7 @@
 import {pageLabels,reasonLabels,type DraftPage,type PageKey,type Validation} from "./types";
 import {sectionLabels} from "./page-editor";
 import type {EditorField,Manifest} from "./manifest";
-const fieldLabels:Record<string,string>={name:"Nom de la page",slug:"Adresse de la page",metaDescription:"Description pour les moteurs de recherche",heading:"Titre",body:"Texte",introduction:"Introduction",alt:"Texte alternatif de l’image",linkLabel:"Libellé du lien",caption:"Légende",title:"Titre",label:"Libellé",description:"Description",address:"Adresse et horaires",credit:"Crédits",street:"Rue et numéro",city:"Ville",country:"Pays",precision:"Repère cartographique",confirmedDestination:"Confirmation de la localisation"};
+const fieldLabels:Record<string,string>={name:"Nom de la page",slug:"Adresse de la page",metaTitle:"Titre SEO",metaDescription:"Description pour les moteurs de recherche",heading:"Titre",body:"Texte",introduction:"Introduction",alt:"Texte alternatif de l’image",linkLabel:"Libellé du lien",caption:"Légende",title:"Titre",label:"Libellé",description:"Description",address:"Adresse et horaires",credit:"Crédits",street:"Rue et numéro",city:"Ville",country:"Pays",precision:"Repère cartographique",confirmedDestination:"Confirmation de la localisation"};
 function editorLabel(fields:EditorField[],parts:string[]):string|undefined{
  for(const field of fields){const path=field.path.split(".");if(!path.every((v,i)=>v===parts[i]))continue;if(field.kind==="list"&&parts.length>path.length)return editorLabel(field.fields??[],parts.slice(path.length+1));if(parts.length===path.length)return field.label.fr;}
 }
