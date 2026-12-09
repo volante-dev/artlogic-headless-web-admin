@@ -28,3 +28,9 @@
 .publication h2,.history h2 { font-size:1.75rem; font-weight:500; }
 @media(max-width:600px) { .list { padding:4px 16px; } }
 .filters button { min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere; }
+
+.catalogViews{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px;border-bottom:1px solid var(--admin-divider);}
+.catalogViews a{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;color:var(--admin-muted);text-decoration:none;border-bottom:2px solid transparent;box-sizing:border-box;}
+.catalogViews a[aria-current=page]{color:var(--mui-palette-text-primary,#161513);border-bottom-color:currentColor;font-weight:600;}
+.catalogViews a:hover{color:var(--mui-palette-text-primary,#161513);}
+.catalogViews a:focus-visible{outline:2px solid #2952de;outline-offset:2px;}

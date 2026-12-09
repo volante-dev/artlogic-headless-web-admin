@@ -29,3 +29,9 @@
 .proxy{box-sizing:border-box;padding:0;opacity:.98;max-height:none;overflow:hidden;border-radius:4px;box-shadow:0 10px 32px rgba(41,55,88,.22)}
 @media(hover:hover) and (pointer:fine){.image[data-draggable=true]{cursor:grab}.workspace[data-dragging=true] .image[data-draggable=true]{cursor:grabbing}}
 @media(prefers-reduced-motion:reduce){.proxy{box-shadow:none}}
+
+.withdrawn{min-width:0;max-width:100%;margin-top:24px;padding:24px;background:#f5f6fa;border-radius:16px;box-sizing:border-box;}
+.withdrawnList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:0 24px;}
+.withdrawn .status:empty{display:none;}
+.withdrawn :focus-visible{outline:2px solid #2952de;outline-offset:4px;}
+@media(max-width:600px){.withdrawn{padding:16px;}}

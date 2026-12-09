@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {components} from "@/lib/bff/generated";
 import {resourceVersion} from "@/lib/resource-version";
+import {artworkCatalogView} from "@/lib/artwork-catalog-view";
 export type Workspace=components["schemas"]["ArtworkCatalogWorkspace"];
 export type CatalogItem=components["schemas"]["ArtworkCatalogWorkspaceItem"];
 export type Placement=components["schemas"]["ArtworkCatalogPlacement"];
@@ -10,7 +11,7 @@ type PlacementResult=components["schemas"]["ArtworkCatalogPlacementResult"];
 type Move={id:string;destination:Destination;action:"move"|"publish"};
 type Status="idle"|"saving"|"error"|"conflict"|"uncertain"|"forbidden";
 export class CatalogError extends Error{constructor(readonly status:number,readonly code:string){super(code);}}
-export async function workspaceFetch(query:string,signal?:AbortSignal){const r=await fetch("/api/artwork-catalog/workspace"+(query?"?"+query:""),{cache:"no-store",signal});const b=await r.json();if(!r.ok)throw new CatalogError(r.status,b.error?.code??"service_unavailable");const etag=resourceVersion(r.headers);if(!etag||!/^"artwork-catalog-[0-9a-f-]{36}-[0-9]+"$/.test(etag)||!Number.isSafeInteger(b.catalogRevision))throw new CatalogError(503,"service_unavailable");return {data:b as Workspace,etag};}
+export async function workspaceFetch(query:string,signal?:AbortSignal){const r=await fetch("/api/artwork-catalog/workspace"+(query?"?"+query:""),{cache:"no-store",signal});const b=await r.json();if(!r.ok)throw new CatalogError(r.status,b.error?.code??"service_unavailable");const etag=resourceVersion(r.headers);if(!etag||!/^"artwork-catalog-[0-9a-f-]{36}-[0-9]+"$/.test(etag)||!Number.isSafeInteger(b.catalogRevision))throw new CatalogError(503,"service_unavailable");return {data:artworkCatalogView(b as Workspace,query),etag};}
 // Keep previously loaded pages after a placement. The cursors themselves must be
 // refreshed because a successful move changes the catalogue revision.
 async function refreshPlacedWindow(query:string,prior:Workspace,signal?:AbortSignal){
@@ -66,6 +67,8 @@ function placementFailure(e:unknown):{status:Status;message:string}{
 }
 export function useArtworkCatalogWorkspace(initial:Workspace,initialEtag:string,query:string,csrfCookie:string){
  const showPublished=new URLSearchParams(query).get("publication")!=="hidden";
+ const withdrawn=new URLSearchParams(query).get("availability")==="withdrawn";
+ initial=artworkCatalogView(initial,query);
  const [data,setData]=useState(initial),[status,setStatus]=useState<Status>("idle"),[message,setMessage]=useState(""),[exclusive,setExclusive]=useState(false),[queueActive,setQueueActive]=useState(false),[lastPublished,setLastPublished]=useState<CatalogItem|null>(null);
  const current=useRef(initial),confirmed=useRef(initial),etag=useRef(initialEtag),statusRef=useRef<Status>("idle"),pending=useRef(false),live=useRef(true);
  const warnBeforeUnload=useRef((event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";});
@@ -127,7 +130,7 @@ export function useArtworkCatalogWorkspace(initial:Workspace,initialEtag:string,
   interacting.current=active;
   if(active)reconcile.current?.abort();else if(batch.current)void drain();
  }
- const load=useCallback(async(layoutOnly=false)=>{if(pending.current||batch.current)return;pending.current=true;setExclusive(true);try{const result=await workspaceFetch(query);if(!live.current)return;const next=layoutOnly&&current.current.catalogRevision===result.data.catalogRevision?{...current.current,layout:result.data.layout}:result.data;acceptSnapshot({...result,data:next});updateStatus("idle","Catalogue relu. Vous pouvez choisir un nouvel emplacement.");}catch{if(live.current)updateStatus("uncertain","La lecture du catalogue a échoué. Réessayez avant de modifier son ordre.");}finally{pending.current=false;if(live.current)setExclusive(false);}},[query,acceptSnapshot,updateStatus]);
+ const load=useCallback(async(layoutOnly=false)=>{if(pending.current||batch.current)return;pending.current=true;setExclusive(true);try{const result=await workspaceFetch(query);if(!live.current)return;const next=layoutOnly&&current.current.catalogRevision===result.data.catalogRevision?{...current.current,layout:result.data.layout}:result.data;acceptSnapshot({...result,data:next});updateStatus("idle",withdrawn?"Œuvres retirées relues.":"Catalogue relu. Vous pouvez choisir un nouvel emplacement.");}catch{if(live.current)updateStatus("uncertain","La lecture du catalogue a échoué. Réessayez avant de modifier son ordre.");}finally{pending.current=false;if(live.current)setExclusive(false);}},[query,withdrawn,acceptSnapshot,updateStatus]);
  async function more(kind:"published"|"reserve"){if(pending.current||batch.current)return;const prior=current.current,cursor=prior[kind]?.nextCursor;if(!cursor)return;exclusiveLock(true);try{const q=new URLSearchParams(query);q.set("collection",kind);q.set(kind+"Cursor",cursor);const result=await workspaceFetch(q.toString());if(!live.current)return;
   if(result.data.catalogRevision!==prior.catalogRevision)throw new CatalogError(409,"catalog_changed");acceptSnapshot({...result,data:{...prior,[kind]:{...result.data[kind]!,items:[...prior[kind]!.items,...result.data[kind]!.items]}}});updateStatus("idle","Œuvres supplémentaires chargées.");
  }catch(e){if(live.current)updateStatus("uncertain",e instanceof CatalogError&&e.code==="catalog_changed"?"Le catalogue a changé. Relisez-le pour reprendre à la première page.":"Le chargement a échoué. Réessayez.");}finally{exclusiveLock(false);}}
