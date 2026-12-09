@@ -23,7 +23,8 @@
 /* While moving a work, its actual slot remains in the grid as a quiet placeholder. */
 .grid{position:relative}
 .workspace[data-dragging=true]{user-select:none;cursor:grabbing}
-.card[data-drag-source=true]>*{opacity:0;pointer-events:none}
+.card[data-drag-source=true]>*{opacity:0}
+.workspace[data-dragging=true] .card[data-drag-source=true]>*{pointer-events:none}
 .card[data-drag-source=true]::before{content:"";position:absolute;inset:0;border-radius:4px;background:rgba(41,82,222,.045);outline:1px dashed rgba(41,82,222,.28);pointer-events:none}
 .proxy{box-sizing:border-box;padding:0;opacity:.98;max-height:none;overflow:hidden;border-radius:4px;box-shadow:0 10px 32px rgba(41,55,88,.22)}
 @media(hover:hover) and (pointer:fine){.image[data-draggable=true]{cursor:grab}.workspace[data-dragging=true] .image[data-draggable=true]{cursor:grabbing}}

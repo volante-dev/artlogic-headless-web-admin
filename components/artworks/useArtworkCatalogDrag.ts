@@ -12,11 +12,11 @@ const centerDistance=(x:number,y:number,r:Rect)=>Math.hypot((x-r.left-r.width/2)
 const rectDistance=(x:number,y:number,r:Rect)=>Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));
 const keyOf=(d:Destination|null)=>d?d.kind+("anchorArtworkId" in d?":"+d.anchorArtworkId:""):null;
 
-export function useArtworkCatalogDrag(root:RefObject<HTMLDivElement|null>,onDrop:(art:CatalogItem,d:Destination)=>Promise<boolean>,disabled:boolean){
+export function useArtworkCatalogDrag(root:RefObject<HTMLDivElement|null>,onDrop:(art:CatalogItem,d:Destination)=>boolean|Promise<boolean>,disabled:boolean,onInteraction:(active:boolean)=>void){
  const [target,setTarget]=useState<string|null>(null),[dragging,setDragging]=useState(false),[draggedId,setDraggedId]=useState<string|null>(null),[previewOrder,setPreviewOrder]=useState<string[]|null>(null);
- const cleanup=useRef<(()=>void)|null>(null),returning=useRef<HTMLElement|null>(null),drop=useRef(onDrop),mounted=useRef(true),pending=useRef(false);
+ const cleanup=useRef<(()=>void)|null>(null),returning=useRef<HTMLElement|null>(null),drop=useRef(onDrop),mounted=useRef(true),pending=useRef(false),interaction=useRef(onInteraction);
  const previous=useRef<Map<HTMLElement,DOMRect>|null>(null),animations=useRef(new Map<HTMLElement,Animation>()),layoutChanged=useRef<(()=>void)|null>(null);
- useEffect(()=>{drop.current=onDrop;},[onDrop]);
+ useEffect(()=>{drop.current=onDrop;interaction.current=onInteraction;},[onDrop,onInteraction]);
  function clearProxy(){if(returning.current){gsap.killTweensOf(returning.current);returning.current.remove();returning.current=null;}}
  function cards(){return Array.from(root.current?.querySelectorAll<HTMLElement>("[data-placement-id]")??[]);}
  function capture(){previous.current=reducedMotion()?null:new Map(cards().map(n=>[n,n.getBoundingClientRect()] as const).filter(([,r])=>r.bottom>=-100&&r.top<=window.innerHeight+100));}
@@ -43,6 +43,7 @@ export function useArtworkCatalogDrag(root:RefObject<HTMLDivElement|null>,onDrop
   if(disabled||pending.current||e.button!==0||!e.isPrimary)return;
   cleanup.current?.();clearProxy();setDraggedId(null);window.dispatchEvent(new CustomEvent("artwork-catalog-interrupt"));
   const container=root.current,card=e.currentTarget.closest<HTMLElement>("[data-artwork-id]"),grid=container?.querySelector<HTMLElement>("[data-catalog-grid]");if(!container||!card||!grid)return;
+  interaction.current(true);
   const original=card.getBoundingClientRect(),x0=e.clientX,y0=e.clientY,offsetX=x0-original.left,offsetY=y0-original.top,pointerId=e.pointerId;
   const originalOrder=cards().map(n=>n.dataset.placementId!),order=[...originalOrder];
   let active=false,proxy:HTMLElement|null=null,destination:Destination|null=null,frame=0,x=x0,y=y0,lastKey:string|null=null,ended=false,dirty=true,remeasure=true,waitingForLayout=false,changedX=x0,changedY=y0;
@@ -92,7 +93,7 @@ export function useArtworkCatalogDrag(root:RefObject<HTMLDivElement|null>,onDrop
    if(!active&&Math.hypot(x-x0,y-y0)<6)return;
    if(!active){
     active=true;setDragging(true);
-    proxy=card.cloneNode(true) as HTMLElement;proxy.removeAttribute("id");proxy.querySelectorAll("[id]").forEach(n=>n.removeAttribute("id"));proxy.setAttribute("aria-hidden","true");proxy.inert=true;proxy.classList.add(styles.proxy);proxy.style.width=original.width+"px";proxy.style.height=original.height+"px";
+    proxy=card.cloneNode(true) as HTMLElement;proxy.removeAttribute("id");proxy.removeAttribute("data-drag-source");proxy.querySelectorAll("[id]").forEach(n=>n.removeAttribute("id"));proxy.setAttribute("aria-hidden","true");proxy.inert=true;proxy.classList.add(styles.proxy);proxy.style.width=original.width+"px";proxy.style.height=original.height+"px";
     const originalImage=card.querySelector<HTMLElement>("."+styles.image),proxyImage=proxy.querySelector<HTMLElement>("."+styles.image);
     if(originalImage&&proxyImage){const imageRect=originalImage.getBoundingClientRect();proxyImage.style.width=imageRect.width+"px";proxyImage.style.height=imageRect.height+"px";proxyImage.style.aspectRatio="auto";proxyImage.style.flex="none";}
     document.body.appendChild(proxy);
@@ -115,13 +116,18 @@ export function useArtworkCatalogDrag(root:RefObject<HTMLDivElement|null>,onDrop
    window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",cancel);window.removeEventListener("keydown",key);window.removeEventListener("resize",cancel);window.removeEventListener("scroll",scroll,true);container.removeEventListener("lostpointercapture",cancel);
    if(container.hasPointerCapture(pointerId))container.releasePointerCapture(pointerId);
    cleanup.current=null;
-   if(!mounted.current){proxy?.remove();return;}
+   if(!mounted.current){proxy?.remove();interaction.current(false);return;}
    setTarget(null);setDragging(false);
-   if(!commit){if(active&&art.effectivePublic)preview(null);finishProxy(active);return;}
-   pending.current=true;finishProxy(art.effectivePublic);
-   void drop.current(art,commit).catch(()=>false).then(()=>{
-    pending.current=false;if(mounted.current&&art.effectivePublic)preview(null);
-   });
+   if(!commit){if(active&&art.effectivePublic)preview(null);finishProxy(active);interaction.current(false);return;}
+   finishProxy(art.effectivePublic);
+   if(art.effectivePublic){
+    // The catalogue takes over the preview synchronously when a move is queued.
+    // A later server response must never clear the preview of a newer gesture.
+    drop.current(art,commit);preview(null);interaction.current(false);return;
+   }
+   pending.current=true;
+   void Promise.resolve(drop.current(art,commit)).catch(()=>false).finally(()=>{pending.current=false;});
+   interaction.current(false);
   };
   const cancel=()=>stop(null),key=(event:KeyboardEvent)=>{if(event.key==="Escape"){event.preventDefault();cancel();}},up=(event:globalThis.PointerEvent)=>{
    if(event.pointerId!==pointerId)return;x=event.clientX;y=event.clientY;
