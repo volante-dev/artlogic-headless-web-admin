@@ -30,6 +30,11 @@ export async function presentationRequest(operation:PresentationOperation,reques
  if(operation.startsWith("team")&&mutation&&config.PRESENTATION_TEAM_EDITOR_ENABLED!=="true")throw new BffError(409,"team_unavailable");
  const headers=new Headers({Accept:"application/json","X-BFF-Key":stringValue(config,"BFF_SERVICE_KEY"),"X-Admin-Session":proof.session});if("csrf" in proof)headers.set("X-CSRF-Token",proof.csrf);
  const pageSeo=request.headers.get("x-page-seo-contract");if(pageSeo!==null){if(pageSeo!=="1"||!["pageRead","pageSave","teamPageSave","instagramPageRead","instagramPageSave"].includes(operation))throw new BffError(400,"validation_error");headers.set("X-Page-SEO-Contract","1");}
+ const imageVisibility=request.headers.get("x-section-image-visibility-contract");
+ if(imageVisibility!==null){
+  if(imageVisibility!=="1"||!["capabilities","pageRead","pageSave","teamPageSave","instagramPageRead","instagramPageSave"].includes(operation))throw new BffError(400,"validation_error");
+  headers.set("X-Section-Image-Visibility-Contract","1");
+ }
  const teamPosition=request.headers.get("x-team-position-contract");if(teamPosition!==null){if(teamPosition!=="1"||!["teamCapabilities","teamRead","teamSave"].includes(operation))throw new BffError(400,"validation_error");headers.set("X-Team-Position-Contract","1");}
  const profile=request.headers.get("x-footer-location-contract"),confirm=request.headers.get("x-footer-location-confirm");
  if(profile!==null){if(profile!=="1")throw new BffError(400,"validation_error");headers.set("X-Footer-Location-Contract","1");}

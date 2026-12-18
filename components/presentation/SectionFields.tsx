@@ -23,7 +23,15 @@ export function SectionFields({fields,props,locale,onChange}:{fields:EditorField
  if(field.kind==="taxonomySelection")return <ArticleTaxonomySelectionField key={field.id} value={(value??[]) as {vocabularyId:string;termIds:string[]}[]} locale={locale} kinds={(props.kinds??(props.kind==="all"?["publication","news"]:[props.kind])) as ("publication"|"news"|"exhibition")[]} onChange={selection=>change(selection,true)}/>;
  if(field.kind==="localizedText")return <LocalizedField key={field.id} field={field} value={value as Record<string,string|null>|undefined} locale={locale} onChange={change}/>;
  if(field.kind==="link")return <LinkField key={field.id} label={label} value={value as components["schemas"]["PresentationLink"]|undefined} onChange={change}/>;
- if(field.kind==="image")return <ImageFields key={field.id} label={label} value={value as string|null|undefined} onChange={id=>change(id,true)}/>;
+ if(field.kind==="image")return <Stack key={field.id} spacing={2}>
+  <ImageFields label={label} value={value as string|null|undefined} onChange={id=>change(id,true)}/>
+  {field.path==="imageId"&&typeof value==="string"&&value&&state.capabilities?.imageVisibility?.writable&&
+   <TextField select label="Visibilité de l’image" value={props.imageVisibility??"all"} onChange={event=>onChange({...props,imageVisibility:event.target.value},true)}>
+    <MenuItem value="all">Tous les écrans</MenuItem>
+    <MenuItem value="desktop-only">Ordinateur uniquement</MenuItem>
+    <MenuItem value="mobile-only">Mobile uniquement</MenuItem>
+   </TextField>}
+ </Stack>;
  if(field.kind==="video")return <AssetPicker key={field.id} kind="video" label={label} value={value as string|null|undefined} onChange={asset=>change(asset?.id??null,true)}/>;
  if(field.kind==="artworkSelection")return <ArtworkSelectionField key={field.id} label={label} value={(value??[]) as string[]} max={field.maxItems} onChange={ids=>change(ids,true)}/>;
  if(field.kind==="boolean")return <FormControlLabel key={field.id} label={label} control={<Checkbox checked={Boolean(value)} onChange={e=>change(e.target.checked)}/>}/>;

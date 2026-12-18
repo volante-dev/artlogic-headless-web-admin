@@ -131,6 +131,8 @@ export const operations={
   connectorSettingsUpdate:{method:"PATCH",path:"/v1/admin/connectors/chatgpt/settings"},
   connectorConnections:{method:"GET",path:"/v1/admin/connectors/chatgpt/connections"},
   connectorRevoke:{method:"POST",path:"/v1/admin/connectors/chatgpt/connections/{grantId}/revoke"},
+  artworkTypeFiltersRead:{method:"GET",path:"/v1/admin/artwork-catalog/type-filters"},
+  artworkTypeFiltersUpdate:{method:"PUT",path:"/v1/admin/artwork-catalog/type-filters"},
   catalogWorkspace:{method:"GET",path:"/v1/admin/artwork-catalog/workspace"},
   catalogPlacement:{method:"PUT",path:"/v1/admin/artwork-catalog/placements/{artworkId}"},
   confirmBinding:{method:"POST",path:"/v1/admin/binding-confirmation"},
