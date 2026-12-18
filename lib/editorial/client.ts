@@ -27,7 +27,7 @@ export function articleErrorMessage(error:unknown){
 export async function articleFetch<T>(path:string,options:{method?:string;body?:unknown;tag?:string;key?:string;csrfCookie?:string;signal?:AbortSignal}={}){
  const csrf=options.csrfCookie?document.cookie.split(";").map(v=>v.trim()).find(v=>v.startsWith(options.csrfCookie+"="))?.slice(options.csrfCookie.length+1)??"":"";
  let response:Response;
- try{response=await fetch("/api/editorial"+path,{method:options.method??"GET",headers:{...(options.body!==undefined?{"Content-Type":"application/json"}:{}),...(options.tag?{"If-Match":options.tag}:{}),...(options.key?{"Idempotency-Key":options.key}:{}),...(options.csrfCookie?{"X-CSRF-Token":csrf}:{})},body:options.body===undefined?undefined:JSON.stringify(options.body),cache:"no-store",signal:options.signal??AbortSignal.timeout(30000)});}catch{throw new ArticleError(0,"uncertain_response");}
+ try{response=await fetch("/api/editorial"+path,{method:options.method??"GET",headers:{"X-Editorial-Cover-Focus":"1",...(options.body!==undefined?{"Content-Type":"application/json"}:{}),...(options.tag?{"If-Match":options.tag}:{}),...(options.key?{"Idempotency-Key":options.key}:{}),...(options.csrfCookie?{"X-CSRF-Token":csrf}:{})},body:options.body===undefined?undefined:JSON.stringify(options.body),cache:"no-store",signal:options.signal??AbortSignal.timeout(30000)});}catch{throw new ArticleError(0,"uncertain_response");}
  if(response.status===204&&response.ok)return {data:undefined as T,tag:resourceVersion(response.headers)};
  let value;try{value=await response.json();}catch{throw new ArticleError(0,"uncertain_response");}
  if(!response.ok)throw new ArticleError(response.status,value?.error?.code??"dependency_unavailable",value?.error?.details??[]);

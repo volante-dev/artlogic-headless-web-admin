@@ -9,6 +9,44 @@ async function article(page:Page){
  await page.goto("/publications/new");await page.getByLabel("Titre",{exact:true}).fill("Article de recette des versions");await page.getByRole("button",{name:"Créer le brouillon",exact:true}).click();await page.waitForURL(/\/publications\/[a-f0-9-]{36}$/);await saved(page);const id=page.url().split("/").at(-1)!;
  await page.getByLabel("Adresse — FR",{exact:true}).fill("article-versions-"+id);await page.getByLabel("Date de l’article",{exact:true}).fill("2026-10-30");await page.getByRole("button",{name:"Ajouter un bloc texte",exact:true}).click();await page.getByRole("textbox",{name:"Texte du bloc 1 — FR",exact:true}).fill("Le texte français enregistré.");await saved(page);return id;
 }
+test('adjusts editorial cover framing in the editor and displays it on desktop and mobile after publishing',async({page,context})=>{
+ test.skip(!process.env.E2E_PUBLIC_URL,'Requires --frontend.');
+ const fixture=JSON.parse(await readFile(process.env.E2E_EDITORIAL_FIXTURE+'/fixture.json','utf8'));
+ const draftPath='/publications/'+fixture.previewArticleId;
+ await page.goto('/auth/login?next='+encodeURIComponent(draftPath));
+ await page.getByRole('button',{name:/continuer avec le compte de test/i}).click();
+ await page.waitForURL('**'+draftPath);
+ const controls=page.getByRole('group',{name:'Cadrage de la couverture'});
+ const horizontal=controls.getByRole('slider',{name:'Position horizontale'});
+ const vertical=controls.getByRole('slider',{name:'Position verticale'});
+ await expect(horizontal).toHaveValue('50');
+ await horizontal.press('Home');
+ await vertical.press('End');
+ await expect(controls.locator('figure img').first()).toHaveCSS('object-position','0% 100%');
+ await saved(page);
+ await page.reload();
+ await expect(horizontal).toHaveValue('0');
+ await expect(vertical).toHaveValue('100');
+
+ const panel=page.getByRole('region',{name:'Publication et versions'});
+ page.once('dialog',dialog=>dialog.accept());
+ await panel.getByRole('button',{name:'Publier le brouillon',exact:true}).click();
+ await expect(page.locator('[data-publication-notification]')).toContainText('Cette version est publique dans toutes les langues du site.');
+ const publicPage=await context.newPage();
+ await publicPage.goto(process.env.E2E_PUBLIC_URL+'/publications');
+ const card=publicPage.getByRole('link',{name:'Étude éditoriale 1',exact:true});
+ await expect(card.locator('img')).toHaveCSS('object-position','0% 100%');
+ await publicPage.setViewportSize({width:390,height:844});
+ await expect(card.locator('img')).toHaveCSS('object-position','0% 100%');
+ await card.click();
+ await expect(publicPage.locator('[data-editorial-document] header img').first()).toHaveCSS('object-position','0% 100%');
+
+ await controls.getByRole('button',{name:'Recentrer la couverture'}).click();
+ await expect(controls.locator('figure img').first()).toHaveCSS('object-position','50% 50%');
+ await saved(page);
+ await publicPage.reload();
+ await expect(publicPage.locator('[data-editorial-document] header img').first()).toHaveCSS('object-position','0% 100%');
+});
 test("validates all languages, names and restores versions, publishes atomically and keeps a failed draft private",async({page})=>{
  const id=await article(page),panel=page.getByRole("region",{name:"Publication et versions"});
  await panel.getByRole("button",{name:"Vérifier avant publication",exact:true}).click();await expect(panel.locator(".editorial-validation-issues")).toContainText("EN");

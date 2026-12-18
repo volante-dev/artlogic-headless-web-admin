@@ -19,6 +19,7 @@ function queryFor(operation:ArticleOperation,query:URLSearchParams){
 export async function articleRequest(operation:ArticleOperation,request:NextRequest,params:Record<string,string>={}){
  const route:{method:string;path:string;resource?:keyof typeof resourceTags;ifMatch?:boolean;idempotent?:boolean;body?:boolean;responseTag?:boolean}=articleOperations[operation],mutation=route.method!=="GET",proof=mutation?mutationProof(request):{session:await requiredSession()},config=loadConfig();
  const headers=new Headers({Accept:"application/json","X-BFF-Key":stringValue(config,"BFF_SERVICE_KEY"),"X-Admin-Session":proof.session});
+ if(["capabilities","read","save","versionRead"].includes(operation)&&request.headers.get("x-editorial-cover-focus")==="1")headers.set("X-Editorial-Cover-Focus","1");
  if("csrf" in proof)headers.set("X-CSRF-Token",proof.csrf);
  const path=route.path.replace(/\{(\w+)\}/g,(_match,key)=>{const id=params[key];if(!id||!uuidPattern.test(id))throw new BffError(400,"invalid_request");return id;});
  if(route.ifMatch){
