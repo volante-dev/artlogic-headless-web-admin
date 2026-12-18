@@ -13,16 +13,23 @@ export async function translationRequest<T>(path:string,input:{method?:string;bo
  if(!response.ok)throw new TranslationRequestError(response.status,body?.error?.code??'language_policy_unavailable',Array.isArray(body?.error?.details)?body.error.details:[]);
  return {body:body as T,etag:response.headers.get('etag')??''};
 }
+function workspaceVersion({id,revision}:Pick<TranslationWorkspaceData,'id'|'revision'>){
+ // The BFF checks the upstream ETag against this payload. The browser's HTTP ETag can change in transit.
+ return '"language-workspace-'+id+'-'+revision+'"';
+}
+async function readTranslationWorkspace(id:string){
+ const {body}=await translationRequest<TranslationWorkspaceData>('/workspaces/'+id);
+ if(body.id!==id)throw new TranslationRequestError(503,'uncertain_response');
+ return {body,etag:workspaceVersion(body)};
+}
 /** A command returns a receipt; the full document is obtained through the bounded GET. */
 export async function translationWorkspaceCommand(path:string,input:Parameters<typeof translationRequest>[1],opening?:{languageId:string;targetId:string}){
- const receipt=await translationRequest<components['schemas']['WorkspaceReceipt']>(path,input);
- if(receipt.etag!=='"language-workspace-'+receipt.body.id+'-'+receipt.body.revision+'"')throw new TranslationRequestError(503,'uncertain_response');
- const current=await translationRequest<TranslationWorkspaceData>('/workspaces/'+receipt.body.id);
- if(current.body.id!==receipt.body.id||current.etag!=='"language-workspace-'+current.body.id+'-'+current.body.revision+'"')throw new TranslationRequestError(503,'uncertain_response');
+ const {body:receipt}=await translationRequest<components['schemas']['WorkspaceReceipt']>(path,input);
+ const current=await readTranslationWorkspace(receipt.id);
  if(opening){
   // Opening creates or retrieves the workspace without editing it. Start from the latest read.
-  if(current.body.languageId!==opening.languageId||current.body.source.targetId!==opening.targetId||BigInt(current.body.revision)<BigInt(receipt.body.revision))throw new TranslationRequestError(503,'uncertain_response');
- }else if(current.etag!==receipt.etag||current.body.state!==receipt.body.state){
+  if(current.body.languageId!==opening.languageId||current.body.source.targetId!==opening.targetId||BigInt(current.body.revision)<BigInt(receipt.revision))throw new TranslationRequestError(503,'uncertain_response');
+ }else if(current.body.revision!==receipt.revision||current.body.state!==receipt.state){
   throw new TranslationRequestError(409,'revision_conflict');
  }
  return current;
@@ -58,7 +65,7 @@ export function useTranslationWorkspace(initial:TranslationWorkspaceData,initial
   }catch(error){setError(translationErrorMessage(error));if(error instanceof TranslationRequestError){setErrors(Object.fromEntries(error.details.map(detail=>[detail.field,detail.reason])));if([0,412,428,503].includes(error.status)||error.status===409&&['source_changed','source_missing','revision_conflict'].includes(error.code))setUncertain(true);}else setUncertain(true);}
   finally{busy.current=false;setPending(false);}
  }
- async function compare(){try{const result=await translationRequest<TranslationWorkspaceData>('/workspaces/'+workspace.id);setComparison(result);}catch(error){setError(translationErrorMessage(error));}}
+ async function compare(){try{const result=await readTranslationWorkspace(workspace.id);setComparison(result);}catch(error){setError(translationErrorMessage(error));}}
  function acceptComparison(preserve:boolean){if(!comparison)return;const prior=values;setWorkspace(comparison.body);setEtag(comparison.etag);setValues(preserve?mergeAuthoredLanguageEdits(valuesOf(workspace),prior,valuesOf(comparison.body)):valuesOf(comparison.body));setComparison(null);setUncertain(false);setError('');}
  return {workspace,values,pending,error,errors,notice,uncertain,comparison,dirty,change,save:()=>action('save'),approve:()=>action('approve'),rebase:(targetId:string,selectedFieldIds:string[])=>action('rebase',{targetId,selectedFieldIds}),compare,acceptComparison};
 }

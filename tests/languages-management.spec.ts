@@ -106,6 +106,41 @@ test.describe('US6 explicit conflict resolution',()=>{
   await page.getByRole('textbox',{name:'Rechercher un champ'}).fill('nav.news');
   await expect(page.locator('[id="translation-nav.news"]')).toHaveValue('Actualités modifiées');
  });
+ test('opens and saves a workspace when the browser receives a weak or missing HTTP ETag',async({page,context})=>{
+  await fixture(context);
+  await page.goto('/languages');
+  await page.locator('[data-language="fr"]').getByRole('link',{name:'Traductions et bilan'}).click();
+  await page.getByRole('combobox',{name:'Famille de contenus'}).click();
+  await page.getByRole('option',{name:'Interface du site',exact:true}).click();
+
+  let workspaceReads=0;
+  let openedVersion='';
+  await page.route(/\/api\/languages\/workspaces\/[a-f0-9-]{36}$/,async route=>{
+   if(route.request().method()!=='GET')return route.fallback();
+   const response=await route.fetch();
+   expect(response.status()).toBe(200);
+   const headers=response.headers();
+   if(workspaceReads++===0){
+    openedVersion=headers.etag!;
+    expect(openedVersion).toMatch(/^"language-workspace-/);
+    headers.etag='W/'+openedVersion;
+   }else{
+    delete headers.etag;
+   }
+   await route.fulfill({response,headers});
+  });
+
+  await page.getByRole('button',{name:'Traduire Textes d’interface',exact:true}).click();
+  await page.getByRole('textbox',{name:'Rechercher un champ'}).fill('nav.news');
+  await page.locator('[id="translation-nav.news"]').fill('Actualités de la galerie '+test.info().project.name);
+  const saved=page.waitForResponse(response=>response.request().method()==='PATCH'&&/\/api\/languages\/workspaces\/[a-f0-9-]{36}$/.test(response.url()));
+  await page.getByRole('button',{name:'Enregistrer en privé',exact:true}).click();
+  const response=await saved;
+  expect(response.request().headers()['if-match']).toBe(openedVersion);
+  expect(response.status()).toBe(200);
+  await expect(page.getByRole('status')).toContainText('Traductions enregistrées en privé');
+  expect(workspaceReads).toBe(2);
+ });
  test('keeps only authored labels after a concurrent metadata update and reads attributable history',async({page,context})=>{
   const data=await fixture(context);await page.goto('/languages');const read=await page.request.get('/api/languages'),policy=await read.json(),french=policy.languages.find((value:{code:string})=>value.code==='fr'),english=policy.languages.find((value:{code:string})=>value.code==='en'),local='Français local '+test.info().project.name,remote='English remote '+test.info().project.name;
   const field=page.getByRole('textbox',{name:'Libellé (fr)',exact:true});await field.fill(local);
