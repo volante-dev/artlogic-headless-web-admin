@@ -13,15 +13,25 @@ export async function translationRequest<T>(path:string,input:{method?:string;bo
  if(!response.ok)throw new TranslationRequestError(response.status,body?.error?.code??'language_policy_unavailable',Array.isArray(body?.error?.details)?body.error.details:[]);
  return {body:body as T,etag:response.headers.get('etag')??''};
 }
-/** A command acknowledges only its commit; the full document is obtained through the bounded GET. */
-export async function translationWorkspaceCommand(path:string,input:Parameters<typeof translationRequest>[1]){
+/** A command returns a receipt; the full document is obtained through the bounded GET. */
+export async function translationWorkspaceCommand(path:string,input:Parameters<typeof translationRequest>[1],opening?:{languageId:string;targetId:string}){
  const receipt=await translationRequest<components['schemas']['WorkspaceReceipt']>(path,input);
  if(receipt.etag!=='"language-workspace-'+receipt.body.id+'-'+receipt.body.revision+'"')throw new TranslationRequestError(503,'uncertain_response');
  const current=await translationRequest<TranslationWorkspaceData>('/workspaces/'+receipt.body.id);
- if(current.etag!==receipt.etag||current.body.revision!==receipt.body.revision||current.body.state!==receipt.body.state)throw new TranslationRequestError(409,'revision_conflict');
+ if(current.body.id!==receipt.body.id||current.etag!=='"language-workspace-'+current.body.id+'-'+current.body.revision+'"')throw new TranslationRequestError(503,'uncertain_response');
+ if(opening){
+  // Opening creates or retrieves the workspace without editing it. Start from the latest read.
+  if(current.body.languageId!==opening.languageId||current.body.source.targetId!==opening.targetId||BigInt(current.body.revision)<BigInt(receipt.body.revision))throw new TranslationRequestError(503,'uncertain_response');
+ }else if(current.etag!==receipt.etag||current.body.state!==receipt.body.state){
+  throw new TranslationRequestError(409,'revision_conflict');
+ }
  return current;
 }
-export function translationErrorMessage(error:unknown){
+export function translationErrorMessage(error:unknown,action:'edit'|'open'='edit'){
+ if(action==='open'){
+  if(!(error instanceof TranslationRequestError)||['revision_conflict','uncertain_response','language_policy_unavailable'].includes(error.code))return 'L’espace de traduction n’a pas pu être ouvert. Cliquez de nouveau sur « Traduire » pour réessayer.';
+  if(error.status===401)return 'Votre session a expiré. Reconnectez-vous pour ouvrir l’espace de traduction.';
+ }
  if(!(error instanceof TranslationRequestError))return 'L’enregistrement n’est pas confirmé. Votre saisie est conservée.';
  const messages:Record<string,string>={locale_not_supported:'Le rendu de cette langue n’est pas encore pris en charge. Consultez les restrictions indiquées.',source_changed:'La source a changé. Relisez-la puis choisissez les champs à reprendre.',source_missing:'La source n’est plus disponible. Vos contributions restent conservées.',readiness_incomplete:'Complétez les traductions signalées avant d’approuver.',forbidden:'Vous n’avez plus les droits nécessaires. Votre saisie est conservée.',revision_conflict:'Une autre session a modifié cette traduction. Comparez les versions avant de continuer.',external_legal_workflow_required:'Ce document doit être publié depuis l’éditeur des documents légaux.',validation_failed:'Corrigez les champs signalés. Votre saisie est conservée.'};
  if(error.status===401)return 'Votre session a expiré. Reconnectez-vous dans un autre onglet ; votre saisie reste ici.';

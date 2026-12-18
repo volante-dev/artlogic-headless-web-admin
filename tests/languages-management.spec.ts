@@ -84,6 +84,28 @@ test.describe('US2 private translation preparation',()=>{
 });
 
 test.describe('US6 explicit conflict resolution',()=>{
+ test('opens the latest workspace when a translation changes after the opening receipt',async({page,context})=>{
+  const data=await fixture(context);
+  await page.goto('/languages');
+  const policy=await (await page.request.get('/api/languages')).json();
+  const french=policy.languages.find((language:{code:string})=>language.code==='fr');
+  await page.locator('[data-language="fr"]').getByRole('link',{name:'Traductions et bilan'}).click();
+  await page.getByRole('combobox',{name:'Famille de contenus'}).click();
+  await page.getByRole('option',{name:'Interface du site',exact:true}).click();
+
+  await page.route('**/api/languages/'+french.id+'/workspaces',async route=>{
+   const response=await route.fetch();
+   expect(response.status()).toBe(201);
+   const receipt=await response.json();
+   const update=await page.request.patch('/api/languages/workspaces/'+receipt.id,{headers:{Origin:data.adminOrigin,'X-CSRF-Token':data.session.csrfToken,'If-Match':response.headers().etag!},data:{values:[{fieldId:'nav.news',value:'Actualités modifiées'}]}});
+   expect(update.status()).toBe(200);
+   await route.fulfill({response});
+  },{times:1});
+
+  await page.getByRole('button',{name:'Traduire Textes d’interface',exact:true}).click();
+  await page.getByRole('textbox',{name:'Rechercher un champ'}).fill('nav.news');
+  await expect(page.locator('[id="translation-nav.news"]')).toHaveValue('Actualités modifiées');
+ });
  test('keeps only authored labels after a concurrent metadata update and reads attributable history',async({page,context})=>{
   const data=await fixture(context);await page.goto('/languages');const read=await page.request.get('/api/languages'),policy=await read.json(),french=policy.languages.find((value:{code:string})=>value.code==='fr'),english=policy.languages.find((value:{code:string})=>value.code==='en'),local='Français local '+test.info().project.name,remote='English remote '+test.info().project.name;
   const field=page.getByRole('textbox',{name:'Libellé (fr)',exact:true});await field.fill(local);

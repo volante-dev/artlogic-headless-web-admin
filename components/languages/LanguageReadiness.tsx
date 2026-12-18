@@ -16,7 +16,16 @@ export function LanguageReadiness({siteId,language,referenceLocale,policyEtag,ca
  const [transitionAction,setTransitionAction]=useState<S['Operation']['action']|undefined>();
  const first=useRef(true),busy=useRef(false),key=useRef<{stamp:string;key:string}|null>(null),canEdit=capabilities.enabled&&capabilities.canTranslate&&language.state!=='disabled';
  useEffect(()=>{if(first.current){first.current=false;return;}const abort=new AbortController(),query=new URLSearchParams({scope,limit:'50',...(family?{family}:{}),...(cursor?{cursor}:{})});setLoading(true);translationRequest<S['TargetPage']>('/'+language.id+'/targets?'+query,{signal:abort.signal}).then(result=>{setSources(result.body);setError('');},failure=>{if(!abort.signal.aborted)setError(translationErrorMessage(failure));}).finally(()=>{if(!abort.signal.aborted)setLoading(false);});return()=>abort.abort();},[scope,family,cursor,language.id]);
- async function open(source:Pick<Source,'targetId'>){if(busy.current)return;busy.current=true;setPending(true);setError('');try{const stamp='open:'+source.targetId;if(key.current?.stamp!==stamp)key.current={stamp,key:crypto.randomUUID()};const result=await translationWorkspaceCommand('/'+language.id+'/workspaces',{method:'POST',body:{targetId:source.targetId},key:key.current.key,csrfCookie});setWorkspace(result);key.current=null;}catch(failure){setError(translationErrorMessage(failure));}finally{busy.current=false;setPending(false);}}
+ async function open({targetId}:Pick<Source,'targetId'>){
+  if(busy.current)return;busy.current=true;setPending(true);setError('');
+  try{
+   const stamp='open:'+targetId;if(key.current?.stamp!==stamp)key.current={stamp,key:crypto.randomUUID()};
+   const result=await translationWorkspaceCommand('/'+language.id+'/workspaces',{method:'POST',body:{targetId},key:key.current.key,csrfCookie},{languageId:language.id,targetId});
+   setWorkspace(result);key.current=null;
+  }catch(failure){
+   setError(translationErrorMessage(failure,'open'));
+  }finally{busy.current=false;setPending(false);}
+ }
  const openInitial=useEffectEvent((targetId:string)=>{if(canEdit)void open({targetId});});useEffect(()=>{if(initialTargetId)openInitial(initialTargetId);},[initialTargetId]);
  async function startCheck(workspaceIds?:string[]){if(busy.current)return;busy.current=true;setPending(true);setError('');try{const body={scope:language.state==='active'?'edition_update':'activation',...(workspaceIds?{workspaceIds}:{})},stamp='check:'+JSON.stringify(body)+':'+policyEtag;if(key.current?.stamp!==stamp)key.current={stamp,key:crypto.randomUUID()};const result=await translationRequest<S['Check']>('/'+language.id+'/checks',{method:'POST',body,etag:policyEtag,key:key.current.key,csrfCookie});setCheck(result.body);setIssuePage(null);if(workspaceIds){setWorkspace(null);setTransitionAction(undefined);}key.current=null;try{sessionStorage.setItem('language-check:'+language.id,result.body.id);}catch{/* Storage may be unavailable; the live report remains usable. */}}catch(failure){setError(translationErrorMessage(failure));}finally{busy.current=false;setPending(false);}}
  async function readCheck(){if(!check||busy.current)return;busy.current=true;setPending(true);setError('');try{setCheck((await translationRequest<S['Check']>('/checks/'+check.id)).body);}catch(failure){setError(translationErrorMessage(failure));}finally{busy.current=false;setPending(false);}}
